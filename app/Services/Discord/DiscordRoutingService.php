@@ -65,7 +65,7 @@ class DiscordRoutingService
             ->where('game_id', $game->id)
             ->first();
 
-        if (! $game->is_visible && ! ($game->isBotOnlyContent() && $serverMeta !== null)) {
+        if ((! $game->is_visible && ! ($game->isBotOnlyContent() && $serverMeta !== null)) || $game->isDelisted()) {
             $result->shouldSkip = true;
 
             return $result;
