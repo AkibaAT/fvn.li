@@ -15,6 +15,7 @@ use App\Models\Concerns\HasGameSearch;
 use App\Models\Concerns\HasGameTags;
 use App\Services\GameDataSyncService;
 use App\Services\GameVersionParser;
+use App\Services\HtmlSanitizerService;
 use App\Support\DelistedReason;
 use DateMalformedStringException;
 use Exception;
@@ -460,6 +461,7 @@ class Game extends Model
         );
     }
 
+<<<<<<< HEAD
     /**
      * Ordered list of all store platforms this game is available on.
      */
@@ -477,6 +479,12 @@ class Game extends Model
     {
         return Attribute::make(
             get: fn () => $this->getStoreLinks()
+=======
+    protected function authors(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => app(HtmlSanitizerService::class)->sanitizeAuthors($value)
+>>>>>>> 2f63cb24 (Security fixes)
         );
     }
 
