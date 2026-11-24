@@ -37,21 +37,6 @@ class DiscordServerConfig extends Model
         'moderator_role_id',
     ];
 
-    protected $casts = [
-        'include_game_description' => 'boolean',
-        'include_thumbnail' => 'boolean',
-        'include_ratings' => 'boolean',
-        'routing_rules' => 'array',
-        'new_game_embed' => 'array',
-        'update_embed' => 'array',
-        'is_update_approval_required' => 'boolean',
-        'is_stats_wait_required' => 'boolean',
-        'is_no_text_update_auto_dismissed' => 'boolean',
-        'update_cooldown_days' => 'integer',
-        'is_update_crosspost_enabled' => 'boolean',
-        'has_catalog_buttons' => 'boolean',
-    ];
-
     public function server(): BelongsTo
     {
         return $this->belongsTo(DiscordServer::class);
@@ -88,6 +73,27 @@ class DiscordServerConfig extends Model
     public function isValid(): bool
     {
         return $this->notification_channel_id !== null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'include_game_description' => 'boolean',
+            'include_thumbnail' => 'boolean',
+            'include_ratings' => 'boolean',
+            'routing_rules' => 'array',
+            'new_game_embed' => 'array',
+            'update_embed' => 'array',
+            'is_update_approval_required' => 'boolean',
+            'is_stats_wait_required' => 'boolean',
+            'is_no_text_update_auto_dismissed' => 'boolean',
+            'update_cooldown_days' => 'integer',
+            'is_update_crosspost_enabled' => 'boolean',
+            'has_catalog_buttons' => 'boolean',
+        ];
     }
 
     private function getDefaultTemplate(string $format): string

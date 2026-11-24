@@ -44,15 +44,6 @@ class DiscordNotificationHistory extends Model
         'reviewed_at',
     ];
 
-    protected $casts = [
-        'sent_at' => 'datetime',
-        'payload' => 'array',
-        'attempts' => 'integer',
-        'retry_at' => 'datetime',
-        'is_crosspost' => 'boolean',
-        'reviewed_at' => 'datetime',
-    ];
-
     public function discordServer(): BelongsTo
     {
         return $this->belongsTo(DiscordServer::class);
@@ -148,5 +139,20 @@ class DiscordNotificationHistory extends Model
     public function prunable(): Builder
     {
         return static::query()->whereIn('delivery_status', ['sent', 'failed', 'dismissed'])->where('updated_at', '<=', now()->subDays(90));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'sent_at' => 'datetime',
+            'payload' => 'array',
+            'attempts' => 'integer',
+            'retry_at' => 'datetime',
+            'is_crosspost' => 'boolean',
+            'reviewed_at' => 'datetime',
+        ];
     }
 }
