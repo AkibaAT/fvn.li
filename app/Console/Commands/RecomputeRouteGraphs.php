@@ -57,7 +57,7 @@ class RecomputeRouteGraphs extends Command
             $version = GameVersion::query()
                 ->select(['id', 'game_id', 'version'])
                 ->with('game:id,name,source_language_id')
-                ->find($id);
+                ->find((int) $id);
             if ($version === null) {
                 continue;
             }
