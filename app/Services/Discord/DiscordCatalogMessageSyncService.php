@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\DB;
 
 class DiscordCatalogMessageSyncService
 {
+    public function __construct(
+        private readonly DiscordRoutingService $routingService = new DiscordRoutingService,
+        private readonly DiscordEmbedRendererService $embedRenderer = new DiscordEmbedRendererService,
+    ) {}
+
     public function trackMessage(int $serverId, int $gameId, string $channelId, ?string $messageId, ?string $hash = null): void
     {
         $identity = ['discord_server_id' => $serverId, 'game_id' => $gameId];
@@ -111,8 +116,6 @@ class DiscordCatalogMessageSyncService
         }
 
         $queued = 0;
-        $renderer = app(DiscordEmbedRendererService::class);
-        $routingService = app(DiscordRoutingService::class);
 
         foreach ($metadataRows as $metadata) {
             $server = DiscordServer::with(['config', 'gameOverrides'])
@@ -125,9 +128,8 @@ class DiscordCatalogMessageSyncService
             }
 
             $override = $server->gameOverrides->firstWhere('game_id', $game->id);
-            $routing = $routingService->evaluateRoutes($server, $game, 'new_game', $game->latestVersion);
+            $routing = $this->routingService->evaluateRoutes($server, $game, 'new_game', $game->latestVersion);
             $manageLifecycle = $server->config?->subscription_mode === 'all';
-
             if ($routing->shouldSkip || ! isset($routing->targetChannels[$metadata->discord_channel_id])) {
                 DiscordNotificationHistory::where('discord_server_id', $server->id)
                     ->where('game_id', $game->id)
@@ -154,7 +156,7 @@ class DiscordCatalogMessageSyncService
                             }
 
                             $template = $target['embed_override'] ?? $override?->new_game_embed;
-                            $payload = $renderer->renderPayload($server, $game, 'new_game', $game->latestVersion, $template);
+                            $payload = $this->embedRenderer->renderPayload($server, $game, 'new_game', $game->latestVersion, $template);
                             $hash = hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
                             $queued += $this->queueCatalogWrite($server->id, $game->id, null, $game->latestVersion?->id, $newChannelId, 'send', null, $payload, $hash);
@@ -178,9 +180,8 @@ class DiscordCatalogMessageSyncService
                     'retry_at' => null,
                     'error_message' => 'game_reshown',
                 ]);
-
             $template = $routing->targetChannels[$metadata->discord_channel_id]['embed_override'] ?? $override?->new_game_embed;
-            $payload = $renderer->renderPayload($server, $game, 'new_game', $game->latestVersion, $template);
+            $payload = $this->embedRenderer->renderPayload($server, $game, 'new_game', $game->latestVersion, $template);
             $hash = hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
             if ($metadata->discord_message_id && $metadata->discord_payload_hash === $hash) {

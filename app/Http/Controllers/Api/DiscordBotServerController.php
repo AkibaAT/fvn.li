@@ -21,6 +21,11 @@ use Illuminate\Support\Facades\Log;
 
 class DiscordBotServerController extends Controller
 {
+    public function __construct(
+        private readonly DiscordRoutingService $routingService,
+        private readonly DiscordCatalogMessageSyncService $catalogMessageSync,
+    ) {}
+
     public function pendingNotifications(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -77,7 +82,7 @@ class DiscordBotServerController extends Controller
                     && ! $isApprovalDelivery
                     && in_array($notification->notification_type, ['new_game', 'update'], true)
                 ) {
-                    $routing = app(DiscordRoutingService::class)->evaluateRoutes($notification->discordServer, $game, $notification->notification_type, $notification->gameVersion);
+                    $routing = $this->routingService->evaluateRoutes($notification->discordServer, $game, $notification->notification_type, $notification->gameVersion);
                     $enabled = ! $routing->shouldSkip && isset($routing->targetChannels[$notification->channel_id]);
                 }
 
@@ -176,11 +181,8 @@ class DiscordBotServerController extends Controller
                 'retry_at' => null,
                 'message_id' => $validated['message_id'] ?? $notification->message_id,
             ]);
-
-            $catalogSync = app(DiscordCatalogMessageSyncService::class);
-
             if ($notification->delivery_mode === 'delete') {
-                $catalogSync->untrackMessage(
+                $this->catalogMessageSync->untrackMessage(
                     $notification->discord_server_id,
                     $notification->game_id,
                     $notification->custom_entry_id,
@@ -198,7 +200,7 @@ class DiscordBotServerController extends Controller
                         && $game
                         && ($game->is_visible || $game->isBotOnlyContent())
                     ) {
-                        $routing = app(DiscordRoutingService::class)->evaluateRoutes($server, $game, 'new_game', $game->latestVersion);
+                        $routing = $this->routingService->evaluateRoutes($server, $game, 'new_game', $game->latestVersion);
                         if (! $routing->shouldSkip && isset($routing->targetChannels[$notification->channel_id])) {
                             app(MultiServerNotificationService::class)->queueServerNotification(
                                 $server,
@@ -211,7 +213,7 @@ class DiscordBotServerController extends Controller
                     }
                 }
             } elseif ($notification->notification_type === 'new_game' && $notification->game_id) {
-                $catalogSync->trackMessage(
+                $this->catalogMessageSync->trackMessage(
                     $notification->discord_server_id,
                     $notification->game_id,
                     $notification->channel_id,
@@ -227,14 +229,14 @@ class DiscordBotServerController extends Controller
 
                 if (! $entry || $entry->channel_id !== $notification->channel_id) {
                     if (! empty($notification->message_id)) {
-                        $catalogSync->queueOrphanDelete(
+                        $this->catalogMessageSync->queueOrphanDelete(
                             $notification->discord_server_id,
                             $notification->channel_id,
                             $notification->message_id,
                         );
                     }
                 } else {
-                    $catalogSync->trackCustomEntryMessage(
+                    $this->catalogMessageSync->trackCustomEntryMessage(
                         $notification->discord_server_id,
                         $entry->id,
                         $notification->channel_id,

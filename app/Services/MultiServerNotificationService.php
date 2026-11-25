@@ -20,6 +20,11 @@ use Illuminate\Support\Facades\Log;
  */
 class MultiServerNotificationService
 {
+    public function __construct(
+        private readonly DiscordRoutingService $routingService = new DiscordRoutingService,
+        private readonly DiscordEmbedRendererService $embedRenderer = new DiscordEmbedRendererService,
+    ) {}
+
     /**
      * Queue game update notifications for all subscribed and all-catalog servers.
      */
@@ -124,7 +129,7 @@ class MultiServerNotificationService
             return;
         }
         $config = $server->config;
-        $result = app(DiscordRoutingService::class)->evaluateRoutes($server, $game, $type, $gameVersion);
+        $result = $this->routingService->evaluateRoutes($server, $game, $type, $gameVersion);
         if ($result->shouldSkip) {
             Log::info('Notification skipped by routing rules', ['server_id' => $server->id, 'game_id' => $game->id]);
 
@@ -138,7 +143,6 @@ class MultiServerNotificationService
             return;
         }
 
-        $renderer = app(DiscordEmbedRendererService::class);
         $daysSinceLastAnnouncement = $type === 'update'
             ? app(DiscordUpdateReviewService::class)->daysSinceLastAnnouncement($server, $game)
             : null;
@@ -172,7 +176,7 @@ class MultiServerNotificationService
                 }
             }
 
-            $payload = $renderer->renderPayload($server, $game, $type, $gameVersion, $target['embed_override'] ?? null);
+            $payload = $this->embedRenderer->renderPayload($server, $game, $type, $gameVersion, $target['embed_override'] ?? null);
             $payloadHash = hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
             if (
