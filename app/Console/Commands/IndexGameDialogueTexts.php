@@ -50,8 +50,7 @@ class IndexGameDialogueTexts extends Command
     {
         $this->info("Indexing dialogue texts for game {$gameId}...");
 
-        GameDialogueText::deleteSearchDocumentsForGame($gameId);
-        $indexed = GameDialogueText::indexSearchDocumentsForGame(
+        $indexed = GameDialogueText::syncSearchDocumentsForGame(
             $gameId,
             500,
             fn (int $_count, int $total) => $this->line("  Indexed {$total} texts...")

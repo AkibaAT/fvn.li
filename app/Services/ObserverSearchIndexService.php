@@ -40,8 +40,7 @@ class ObserverSearchIndexService
         try {
             $totalIndexed = 0;
             foreach ($gameIds as $gameId) {
-                GameDialogueText::deleteSearchDocumentsForGame((int) $gameId);
-                $totalIndexed += GameDialogueText::indexSearchDocumentsForGame((int) $gameId);
+                $totalIndexed += GameDialogueText::syncSearchDocumentsForGame((int) $gameId);
             }
 
             Log::info("Updated dialogue text search indexes for {$reason}", [

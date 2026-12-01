@@ -46,9 +46,7 @@ class GameVersionObserver
     protected function reindexGameDialogueTexts(int $gameId): void
     {
         try {
-            GameDialogueText::deleteSearchDocumentsForGame($gameId);
-
-            $indexed = GameDialogueText::indexSearchDocumentsForGame($gameId);
+            $indexed = GameDialogueText::syncSearchDocumentsForGame($gameId);
 
             if ($indexed === 0) {
                 Log::debug('No dialogue texts found for game reindex; stale documents were removed', ['game_id' => $gameId]);

@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 use Laravel\Scout\Searchable;
 use Meilisearch\Client;
+use Meilisearch\Contracts\DocumentsQuery;
+use Meilisearch\Exceptions\ApiException;
+use Throwable;
 
 /**
  * GameDialogueText represents unique dialogue texts aggregated per game.
@@ -30,6 +33,11 @@ class GameDialogueText extends Model
      * Disable timestamps since this is a virtual model.
      */
     public $timestamps = false;
+
+    /**
+     * Composite string IDs ("{text_id}_{game_id}_{language}") must not be cast to int.
+     */
+    public $incrementing = false;
 
     /**
      * The attributes that should be cast.
@@ -180,11 +188,119 @@ class GameDialogueText extends Model
         return $indexed;
     }
 
+    /**
+     * Upsert current dialogue texts for a game and delete only stale document IDs
+     * by primary key, avoiding delete-by-filter barriers that break Meilisearch
+     * task auto-batching.
+     */
+    public static function syncSearchDocumentsForGame(int $gameId, int $batchSize = 500, ?callable $afterBatch = null): int
+    {
+        $indexed = 0;
+        $batch = collect();
+        $currentIds = [];
+
+        foreach (static::cursorForGame($gameId) as $dialogueText) {
+            if ($dialogueText->shouldBeSearchable() && is_string($dialogueText->id) && $dialogueText->id !== '') {
+                $currentIds[$dialogueText->id] = true;
+            }
+
+            $batch->push($dialogueText);
+
+            if ($batch->count() >= $batchSize) {
+                $indexed += static::indexSearchDocumentBatch($batch, $afterBatch, $indexed);
+                $batch = collect();
+            }
+        }
+
+        if ($batch->isNotEmpty()) {
+            $indexed += static::indexSearchDocumentBatch($batch, $afterBatch, $indexed);
+        }
+
+        $staleIds = static::staleSearchDocumentIdsForGame($gameId, $currentIds);
+        static::deleteSearchDocumentsByIds($staleIds);
+
+        return $indexed;
+    }
+
+    /**
+     * Fetch existing dialogue document IDs stored in Meilisearch for a game.
+     *
+     * @return array<int, string>
+     */
+    public static function existingSearchDocumentIdsForGame(int $gameId, int $pageSize = 1000): array
+    {
+        $index = app(Client::class)->index('game_dialogue_texts');
+        $ids = [];
+        $offset = 0;
+        $limit = max(1, $pageSize);
+
+        try {
+            do {
+                $query = (new DocumentsQuery)
+                    ->setFilter(['game_id = ' . $gameId])
+                    ->setFields(['id'])
+                    ->setLimit($limit)
+                    ->setOffset($offset);
+
+                $results = $index->getDocuments($query);
+                $page = $results->getResults();
+
+                foreach ($page as $document) {
+                    if (isset($document['id']) && (is_string($document['id']) || is_int($document['id']))) {
+                        $id = (string) $document['id'];
+                        if ($id !== '') {
+                            $ids[$id] = true;
+                        }
+                    }
+                }
+
+                $fetched = count($page);
+                $offset += $fetched;
+            } while ($fetched > 0 && $offset < $results->getTotal());
+        } catch (Throwable $e) {
+            $apiException = $e instanceof ApiException
+                ? $e
+                : ($e->getPrevious() instanceof ApiException ? $e->getPrevious() : null);
+
+            if ($apiException?->errorCode === 'index_not_found') {
+                return [];
+            }
+
+            throw $e;
+        }
+
+        return array_keys($ids);
+    }
+
+    /**
+     * Delete specific dialogue documents by primary key so Meilisearch can
+     * auto-batch deletions alongside document additions/updates.
+     *
+     * @param  array<int, string>  $ids
+     */
+    public static function deleteSearchDocumentsByIds(array $ids, int $chunkSize = 1000): int
+    {
+        $uniqueIds = array_values(array_unique(array_filter(
+            $ids,
+            static fn (mixed $id): bool => is_string($id) && $id !== ''
+        )));
+
+        if ($uniqueIds === []) {
+            return 0;
+        }
+
+        $index = app(Client::class)->index('game_dialogue_texts');
+
+        foreach (array_chunk($uniqueIds, max(1, $chunkSize)) as $chunk) {
+            $index->deleteDocuments($chunk);
+        }
+
+        return count($uniqueIds);
+    }
+
     public static function deleteSearchDocumentsForGame(int $gameId): void
     {
-        app(Client::class)
-            ->index('game_dialogue_texts')
-            ->deleteDocuments(['filter' => 'game_id = ' . $gameId]);
+        static::deleteSearchDocumentsByIds(static::existingSearchDocumentIdsForGame($gameId));
     }
 
     public static function deleteAllSearchDocuments(): void
@@ -271,6 +387,43 @@ class GameDialogueText extends Model
         }
 
         return $count;
+    }
+
+    /**
+     * Collect stale dialogue document IDs for a game from both Meilisearch and
+     * historical database versions (covering recently-enqueued versions that may
+     * not yet be visible to Meilisearch's document fetch endpoint).
+     *
+     * @param  array<string, true>  $currentIds
+     * @return array<int, string>
+     */
+    private static function staleSearchDocumentIdsForGame(int $gameId, array $currentIds): array
+    {
+        $staleIds = [];
+
+        foreach (static::existingSearchDocumentIdsForGame($gameId) as $existingId) {
+            if (! isset($currentIds[$existingId])) {
+                $staleIds[$existingId] = true;
+            }
+        }
+
+        $historicalRows = DB::table('version_dialogue_lines as vdl')
+            ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
+            ->join('unique_dialogue_texts as udt', 'vdl.text_id', '=', 'udt.id')
+            ->where('gv.game_id', $gameId)
+            ->whereRaw("trim(udt.text_content) != ''")
+            ->select(['vdl.text_id', 'vdl.iso_code'])
+            ->distinct()
+            ->get();
+
+        foreach ($historicalRows as $row) {
+            $id = $row->text_id . '_' . $gameId . '_' . $row->iso_code;
+            if (! isset($currentIds[$id])) {
+                $staleIds[$id] = true;
+            }
+        }
+
+        return array_keys($staleIds);
     }
 
     private static function forGameSql(): string
