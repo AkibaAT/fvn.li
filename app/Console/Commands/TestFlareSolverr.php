@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
 
 class TestFlareSolverr extends Command
 {
-    protected $signature = 'test:flaresolverr
+    protected $signature = 'flaresolverr:test
         {--check-service : Only check if FlareSolverr service is available}
         {--test-auth : Test itch.io authentication}';
 

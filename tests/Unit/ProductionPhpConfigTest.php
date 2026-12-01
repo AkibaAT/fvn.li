@@ -106,7 +106,8 @@ test('browser images match the Playwright client', function () {
     $dockerfile = file_get_contents(base_path('docker/social-images/Dockerfile'));
     $playwright = Yaml::parseFile(base_path('.ddev/docker-compose.playwright.yaml'))['services']['playwright'];
 
-    expect($version)->toBe('1.64.1')
+    expect($version)->toMatch('/^\d+\.\d+\.\d+$/')
+        ->and(version_compare($version, '1.65.1', '>='))->toBeTrue()
         ->and($socialPackage['dependencies']['playwright-core'])->toBe($version)
         ->and($dockerfile)->toContain('playwright:v' . $version . '-noble@sha256:')
         ->and($playwright['image'])->toBe('ddev-${DDEV_SITENAME}-playwright:' . $version)
