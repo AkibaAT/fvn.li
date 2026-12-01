@@ -52,10 +52,10 @@
             <a
                 href={link.route.path}
                 onclick={(event) => navigate(event, link.route.path)}
-                class="w-full rounded-md px-3 py-2 text-left text-sm font-medium transition-colors sm:w-auto sm:rounded-none sm:px-3 {link.route
+                class="w-full rounded-md border-2 px-3 py-1.5 text-left font-display text-sm font-bold transition-colors sm:w-auto {link.route
                     .isActive
-                    ? 'text-fg [--accent-underline-inset:--spacing(3)] sm:accent-underline sm:relative'
-                    : 'text-fg-muted hover:text-fg'} {showMobileMenu ? 'popover-row-hover' : ''}"
+                    ? 'border-ink bg-sticker text-on-sticker zine-shadow-xs'
+                    : 'border-transparent text-fg-muted hover:text-fg'} {showMobileMenu ? 'popover-row-hover' : ''}"
                 aria-current={link.route.isActive ? 'page' : undefined}
             >
                 {link.label}

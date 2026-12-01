@@ -30,8 +30,8 @@
     }
 </script>
 
-<div class={cn('mb-6 border-b border-border', className)}>
-    <div class="-mb-px flex flex-wrap gap-x-6" aria-label={ariaLabel} role="tablist" {@attach rovingFocus('[role="tab"]')}>
+<div class={cn('mb-6 border-b-2 border-border', className)}>
+    <div class="-mb-0.5 flex flex-wrap gap-x-6" aria-label={ariaLabel} role="tablist" {@attach rovingFocus('[role="tab"]')}>
         {#each tabs as tab (tab.id)}
             <Button
                 type={tab.href ? undefined : 'button'}
@@ -40,7 +40,7 @@
                 variant="link"
                 tone="info"
                 onclick={(event: MouseEvent) => handleClick(event, tab)}
-                class="relative border-b-2 px-1 py-3 text-sm font-medium transition-colors {active === tab.id
+                class="relative border-b-2 px-1 py-3 font-display text-sm font-bold transition-colors {active === tab.id
                     ? 'accent-underline border-transparent text-fg'
                     : 'border-transparent text-fg-muted hover:border-border-strong hover:text-fg'}"
                 aria-selected={active === tab.id}

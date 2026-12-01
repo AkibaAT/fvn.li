@@ -23,7 +23,7 @@
 <div
     role="group"
     aria-label={label}
-    class={cn('inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5', className)}
+    class={cn('zine-shadow-xs inline-flex items-center gap-0.5 rounded-lg border-2 border-zine-border bg-surface p-0.5', className)}
 >
     {#each options as option (option.value)}
         {@const Icon = option.icon}
@@ -32,8 +32,8 @@
             aria-pressed={value === option.value}
             onclick={() => onchange(option.value)}
             class={clsx(
-                'hit-area-y relative inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1 text-ui transition-colors sm:px-2.5',
-                value === option.value ? 'bg-surface-alt font-medium text-fg' : 'text-fg-muted hover:text-fg',
+                'hit-area-y relative inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1 font-display text-ui transition-colors sm:px-2.5',
+                value === option.value ? 'bg-sticker font-bold text-on-sticker' : 'font-semibold text-fg-muted hover:text-fg',
             )}
         >
             <Icon class="h-4 w-4" />

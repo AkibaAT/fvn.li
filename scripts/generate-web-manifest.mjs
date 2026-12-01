@@ -9,7 +9,7 @@ const manifest = {
     description: 'Track, discover, and review visual novels',
     start_url: '/',
     display: 'standalone',
-    background_color: '#edf0f4',
+    background_color: '#f4f4f8',
     theme_color: '#ffffff',
     orientation: 'any',
     categories: ['entertainment', 'games'],

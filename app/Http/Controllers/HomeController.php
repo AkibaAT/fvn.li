@@ -79,7 +79,6 @@ class HomeController extends Controller
         );
 
         return Inertia::render('home', [
-            'stats' => $stats,
             'teasers' => $teasers,
             'metaTags' => $metaTags->toArray(),
             'ignoredGameIds' => $ignoredGameIds,

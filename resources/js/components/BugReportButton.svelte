@@ -79,7 +79,7 @@
     onclick={() => (isOpen = true)}
     variant="ghost"
     tone="neutral"
-    class="text-fg-muted hover:text-fg"
+    class="text-white/75 hover:bg-white/10 hover:text-pop-yellow"
     aria-label="Report a bug"
     title="Report a bug"
 >

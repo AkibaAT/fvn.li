@@ -25,7 +25,7 @@
     }
 </script>
 
-<header class="sticky top-0 z-50 h-14 border-b border-border bg-surface" aria-label="Main navigation">
+<header class="sticky top-0 z-50 h-16 border-b-2 border-zine-border bg-surface" aria-label="Main navigation">
     <Container class="h-full">
         <div class="flex h-full items-center gap-3">
             <Logo />

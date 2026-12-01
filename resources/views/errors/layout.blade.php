@@ -8,24 +8,28 @@
         <style>
             :root {
                 color-scheme: light;
-                --error-background: #edf0f4;
+                --error-background: #f4f4f8;
                 --error-surface: #ffffff;
-                --error-text: #161c26;
-                --error-muted: #4b5567;
-                --error-border: #d5dbe3;
-                --error-accent: #f2bb4a;
-                --error-accent-fg: #161c26;
+                --error-text: #141226;
+                --error-muted: #43405c;
+                --error-border: #141226;
+                --error-shadow: #141226;
+                --error-dot: rgb(20 18 38 / 0.075);
+                --error-accent: #d9381c;
+                --error-accent-fg: #bf2c13;
             }
 
             .dark {
                 color-scheme: dark;
-                --error-background: #171b24;
-                --error-surface: #222836;
-                --error-text: #eef1f6;
-                --error-muted: #b4bdcd;
-                --error-border: #3a4356;
-                --error-accent: #f2bb4a;
-                --error-accent-fg: #f2bb4a;
+                --error-background: #121117;
+                --error-surface: #1c1b23;
+                --error-text: #f3f2f7;
+                --error-muted: #bdbac8;
+                --error-border: #3f3d4a;
+                --error-shadow: #000000;
+                --error-dot: rgb(255 255 255 / 0.05);
+                --error-accent: #c2410c;
+                --error-accent-fg: #fb923c;
             }
 
             * {
@@ -43,7 +47,9 @@
                 min-height: 100vh;
                 place-items: center;
                 padding: 1.5rem;
-                background: var(--error-background);
+                background-color: var(--error-background);
+                background-image: radial-gradient(var(--error-dot) 1.25px, transparent 1.25px);
+                background-size: 18px 18px;
                 color: var(--error-text);
                 font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             }
@@ -51,17 +57,16 @@
             main {
                 width: min(100%, 32rem);
                 padding: clamp(2rem, 7vw, 4rem);
-                border: 1px solid var(--error-border);
-                border-radius: 0.5rem;
+                border: 2px solid var(--error-border);
+                border-radius: 0.625rem;
                 background: var(--error-surface);
+                box-shadow: 5px 5px 0 var(--error-shadow);
                 text-align: center;
             }
 
             .code {
                 margin: 0 0 0.75rem;
-                color: var(--error-accent);
-                -webkit-text-stroke: 2px var(--error-accent-fg);
-                paint-order: stroke fill;
+                color: var(--error-accent-fg);
                 font-size: clamp(3rem, 14vw, 5rem);
                 font-weight: 800;
                 line-height: 1;

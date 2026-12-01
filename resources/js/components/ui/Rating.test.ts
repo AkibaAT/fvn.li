@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import Rating from './Rating.svelte';
 
 describe('Rating', () => {
-    test('renders the accent star, value, and review count', () => {
+    test('renders the rating star, value, and review count', () => {
         const { container } = render(Rating, { props: { score: 4.6, count: 128 } });
 
         const rating = screen.getByRole('img', { name: 'Rated 4.6 out of 5 from 128 reviews' });
@@ -13,7 +13,7 @@ describe('Rating', () => {
         expect(rating.textContent).toContain('(128)');
 
         const star = container.querySelector('svg');
-        expect(star?.classList.contains('accent-glyph')).toBe(true);
+        expect(star?.classList.contains('rating-star')).toBe(true);
         expect(star?.classList.contains('h-2.75')).toBe(true);
 
         const value = screen.getByText('4.6');

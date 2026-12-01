@@ -4,7 +4,6 @@
     import ListGroup from '@/components/lists/ListGroup.svelte';
     import { ViewToggle } from '@/components/ui';
     import { VIEW_MODE_COOKIES, parseViewMode, writeViewModeCookie, type ViewMode } from '@/utils/view-mode';
-    import PageHeader from '@/components/layout/PageHeader.svelte';
     import SeoHead from '@/components/seo/SeoHead.svelte';
     import type { MetaTags } from '@/types/meta-tags';
     import type { Game } from '@/types/game';
@@ -16,11 +15,6 @@
     }
 
     interface Props {
-        stats?: {
-            totalGames: number;
-            totalRatings: number;
-            totalUsers: number;
-        };
         teasers?: {
             recentlyAdded: HomeGame[];
             recentlyUpdated: HomeGame[];
@@ -32,7 +26,7 @@
         homeView?: string;
     }
 
-    let { stats, teasers, metaTags, ignoredGameIds = [], homeView = 'grid' }: Props = $props();
+    let { teasers, metaTags, ignoredGameIds = [], homeView = 'grid' }: Props = $props();
 
     // The cookie decides the server-rendered layout; the override keeps the toggle instant.
     let viewOverride = $state<ViewMode | null>(null);
@@ -43,25 +37,24 @@
         writeViewModeCookie(VIEW_MODE_COOKIES.home, next);
     }
 
-    const catalogueLead = $derived(
-        stats ? `A catalogue of ${stats.totalGames.toLocaleString()} furry visual novels.` : 'A catalogue of furry visual novels.',
-    );
-
     const sections = $derived([
         {
             title: 'Recently added',
+            tone: 'bg-pop-pink',
             linkLabel: 'All new titles',
             games: teasers?.recentlyAdded ?? [],
             href: route('games.index', { sort: 'first_visible_at', direction: 'desc' }),
         },
         {
             title: 'Recently updated',
+            tone: 'bg-pop-blue',
             linkLabel: 'All updates',
             games: teasers?.recentlyUpdated ?? [],
             href: route('games.index', { sort: 'latest_version_published_at', direction: 'desc' }),
         },
         {
             title: 'Most popular',
+            tone: 'bg-pop-mint',
             linkLabel: 'Trending',
             games: teasers?.mostPopular ?? [],
             href: route('games.index', { sort: 'trending', direction: 'desc' }),
@@ -74,24 +67,25 @@
 <SeoHead {metaTags} />
 
 <div class="home-page">
-    <PageHeader
-        title={catalogueLead}
-        description="Indexed from itch.io and Steam. Follow a title to get notified when it updates."
-        descriptionWidth="readable"
-        class="mb-12 max-sm:mb-8"
-    />
+    <h1 class="sr-only">Furry Visual Novel Database</h1>
 
     <div class="space-y-10 max-sm:space-y-8">
         {#each sections as section (section.title)}
             {#if section.games.length}
                 <section>
-                    <div class="mb-3.5 flex items-center justify-between gap-4">
-                        <h2 class="text-title leading-none font-semibold text-fg">{section.title}</h2>
-                        <div class="flex items-center gap-4">
+                    <div class="mb-5 flex items-end justify-between gap-4 border-b-2 border-zine-border">
+                        <h2
+                            class="rounded-t-lg border-2 border-b-0 border-ink px-4 pt-2.5 pb-2 font-display text-title leading-none font-extrabold text-on-pop {section.tone}"
+                        >
+                            {section.title}
+                        </h2>
+                        <div class="flex items-center gap-4 pb-2">
                             {#if section === firstSection}
                                 <ViewToggle value={viewMode} onchange={setViewMode} label="Home layout" />
                             {/if}
-                            <Link href={section.href} class="text-ui text-fg-muted transition-colors hover:text-fg">{section.linkLabel} →</Link>
+                            <Link href={section.href} class="font-mono text-xs font-bold text-accent-fg transition-colors hover:underline">
+                                {section.linkLabel} →
+                            </Link>
                         </div>
                     </div>
 
