@@ -10,6 +10,6 @@
     let { children, class: className = '' }: Props = $props();
 </script>
 
-<div class={cn('rounded-lg border border-border bg-surface', className)}>
+<div class={cn('rounded-[10px] border-2 border-zine-border bg-surface zine-shadow', className)}>
     {@render children()}
 </div>

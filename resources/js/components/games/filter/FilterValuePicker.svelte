@@ -139,7 +139,7 @@
                 onclick={() => (tagOperator = 'include')}
                 aria-pressed={tagOperator === 'include'}
                 class="h-6 flex-1 rounded-md border px-2 text-xs font-medium transition-colors {tagOperator === 'include'
-                    ? 'border-accent-fg bg-accent/25 text-fg dark:bg-accent/12'
+                    ? 'border-accent-fg bg-accent/15 text-fg dark:bg-accent/20'
                     : 'border-border text-fg-muted hover:text-fg'}"
             >
                 Include
@@ -149,7 +149,7 @@
                 onclick={() => (tagOperator = 'exclude')}
                 aria-pressed={tagOperator === 'exclude'}
                 class="h-6 flex-1 rounded-md border px-2 text-xs font-medium transition-colors {tagOperator === 'exclude'
-                    ? 'border-accent-fg bg-accent/25 text-fg dark:bg-accent/12'
+                    ? 'border-accent-fg bg-accent/15 text-fg dark:bg-accent/20'
                     : 'border-border text-fg-muted hover:text-fg'}"
             >
                 Exclude
@@ -236,7 +236,7 @@
                 >
                     <span
                         class="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border {activeInOperator
-                            ? 'border-accent-fg bg-accent text-on-accent'
+                            ? 'border-accent bg-accent text-on-accent'
                             : 'border-border-strong'}"
                         aria-hidden="true"
                     >

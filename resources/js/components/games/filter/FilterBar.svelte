@@ -76,7 +76,7 @@
 <div
     class={cn(
         'flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-1.5',
-        chips.length > 0 && 'rounded-lg border border-border bg-surface p-1 shadow-sm max-sm:basis-full',
+        chips.length > 0 && 'rounded-lg border-2 border-zine-border bg-surface p-1.5 zine-shadow-sm max-sm:basis-full',
         className,
     )}
 >
@@ -87,12 +87,12 @@
             aria-label="Add filter"
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
-            class="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-border-strong px-2.5 text-ui font-medium text-fg-muted transition-colors hover:border-fg hover:text-fg"
+            class="inline-flex h-7 items-center gap-1 rounded-md border-2 border-dashed border-border-strong px-2.5 font-display text-ui font-bold text-fg-muted transition-colors hover:border-fg hover:text-fg"
         >
             <PlusIcon class="h-3.5 w-3.5" />
             Filter
             {#if chips.length > 0}
-                <span class="rounded-full border border-accent-fg bg-accent px-1.5 text-2xs font-medium text-on-accent">{chips.length}</span>
+                <span class="rounded-full border border-ink bg-accent px-1.5 font-mono text-2xs font-bold text-on-accent">{chips.length}</span>
             {/if}
         </button>
 
@@ -117,7 +117,7 @@
         <div class="flex min-w-0 flex-wrap items-center gap-1.5" role="list" aria-label="Active filters">
             {#each chips as chip (chip.key)}
                 <span
-                    class="inline-flex h-7 items-center overflow-hidden rounded-md border border-border bg-surface-alt text-ui text-fg"
+                    class="inline-flex h-7 items-center overflow-hidden rounded-md border-2 border-zine-border bg-surface-alt font-mono text-xs font-semibold text-fg"
                     role="listitem"
                 >
                     <button

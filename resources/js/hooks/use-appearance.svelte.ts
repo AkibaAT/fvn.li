@@ -48,7 +48,7 @@ const readAppearance = (): Appearance => {
     return 'system';
 };
 
-const themeColors = { light: '#ffffff', dark: '#222836' } as const;
+const themeColors = { light: '#ffffff', dark: '#1c1b23' } as const;
 
 const applyThemeColor = (isDark: boolean) => {
     const metas = document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');

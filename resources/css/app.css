@@ -11,8 +11,10 @@
     --color-page: var(--page);
     --color-surface: var(--surface);
     --color-surface-alt: var(--surface-alt);
+    --color-ink: var(--ink);
     --color-border: var(--border);
     --color-border-strong: var(--border-strong);
+    --color-zine-border: var(--zine-border);
     --color-fg: var(--text);
     --color-fg-muted: var(--text-muted);
     --color-fg-faint: var(--text-faint);
@@ -20,12 +22,26 @@
     --color-accent: var(--accent);
     --color-accent-fg: var(--accent-fg);
     --color-on-accent: var(--on-accent);
+    --color-accent-secondary: var(--accent-secondary);
+    --color-sticker: var(--sticker);
+    --color-on-sticker: var(--on-sticker);
+    --color-pop-yellow: var(--pop-yellow);
+    --color-pop-pink: var(--pop-pink);
+    --color-pop-blue: var(--pop-blue);
+    --color-pop-mint: var(--pop-mint);
+    --color-pop-violet: var(--pop-violet);
+    --color-on-pop: var(--on-pop);
+    --color-rating: var(--rating);
 }
 
 @theme {
+    --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
     --text-micro: 0.625rem;
     --text-micro--line-height: 0.875rem;
-    --text-micro--letter-spacing: 0.02em;
+    --text-micro--letter-spacing: 0.03em;
     --text-2xs: 0.6875rem;
     --text-2xs--line-height: 1rem;
     --text-ui: 0.8125rem;
@@ -33,17 +49,23 @@
     --text-md: 0.9375rem;
     --text-md--line-height: 1.375rem;
     --text-md--letter-spacing: -0.01em;
-    --text-title: 1.0625rem;
-    --text-title--line-height: 1.5rem;
-    --text-title--letter-spacing: -0.015em;
-    --text-display: 1.75rem;
-    --text-display--line-height: 1.15;
-    --text-display--letter-spacing: -0.025em;
+    --text-title: 1.1875rem;
+    --text-title--line-height: 1.45rem;
+    --text-title--letter-spacing: -0.02em;
+    --text-display: 2rem;
+    --text-display--line-height: 1.08;
+    --text-display--letter-spacing: -0.03em;
 
     --container-page: 1340px;
 }
 
 @layer base {
+    body {
+        font-family: var(--font-sans);
+        background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
+        background-size: 18px 18px;
+    }
+
     *,
     ::after,
     ::before,
@@ -105,7 +127,7 @@
     color: var(--text);
     font-weight: 500;
     text-decoration-line: underline;
-    text-decoration-color: var(--accent);
+    text-decoration-color: var(--accent-fg);
     text-decoration-thickness: 2px;
     text-underline-offset: 0.2em;
     transition:
@@ -120,16 +142,16 @@
 
 @utility accent-fill {
     background-color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent-fg);
 }
 
 @utility accent-glyph {
-    color: var(--accent);
-    fill: var(--accent);
-    stroke: var(--accent-fg);
-    stroke-width: 1.5px;
-    stroke-linejoin: round;
-    paint-order: stroke;
+    color: var(--accent-fg);
+    fill: var(--accent-fg);
+}
+
+@utility rating-star {
+    color: var(--rating);
+    fill: var(--rating);
 }
 
 @utility accent-underline {
@@ -138,10 +160,62 @@
         position: absolute;
         inset-inline: var(--accent-underline-inset, 0);
         bottom: 0;
-        height: 5px;
-        border: 1px solid var(--accent-fg);
-        border-radius: 9999px;
+        height: 4px;
+        border-radius: 2px;
         background-color: var(--accent);
+    }
+}
+
+@utility zine-shadow-xs {
+    box-shadow: 2px 2px 0 var(--zine-shadow);
+}
+
+@utility zine-shadow-sm {
+    box-shadow: 3px 3px 0 var(--zine-shadow);
+}
+
+@utility zine-shadow {
+    box-shadow: 4px 4px 0 var(--zine-shadow);
+}
+
+@utility zine-press {
+    box-shadow: 3px 3px 0 var(--zine-shadow);
+    transition:
+        transform 90ms ease,
+        box-shadow 90ms ease,
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+        transform: translate(-1px, -1px);
+        box-shadow: 4px 4px 0 var(--zine-shadow);
+    }
+
+    &:active:not(:disabled):not([aria-disabled='true']) {
+        transform: translate(2px, 2px);
+        box-shadow: 1px 1px 0 var(--zine-shadow);
+    }
+}
+
+@utility zine-card-hover {
+    transition:
+        transform 110ms ease,
+        box-shadow 110ms ease,
+        border-color 110ms ease;
+
+    &:hover {
+        transform: translate(-2px, -3px);
+        border-color: var(--accent);
+        box-shadow: 6px 7px 0 var(--accent);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .zine-press:hover,
+    .zine-press:active,
+    .zine-card-hover:hover {
+        transform: none;
     }
 }
 
@@ -165,18 +239,15 @@
 @layer utilities {
     .popover-elevated {
         background-color: var(--surface);
-        box-shadow:
-            0 2px 6px -2px rgb(23 31 36 / 0.1),
-            0 12px 32px -8px rgb(23 31 36 / 0.3),
-            0 24px 48px -16px rgb(23 31 36 / 0.16);
+        border-width: 2px;
+        border-color: var(--zine-border);
+        box-shadow: 4px 4px 0 var(--zine-shadow);
     }
 
     .dark .popover-elevated {
-        background-color: color-mix(in srgb, var(--surface-alt) 94%, white 6%);
-        box-shadow:
-            0 0 0 1px rgb(255 255 255 / 0.2),
-            0 4px 10px -4px rgb(0 0 0 / 0.5),
-            0 16px 36px -10px rgb(0 0 0 / 0.7);
+        background-color: var(--surface);
+        border-color: var(--zine-border);
+        box-shadow: 5px 5px 0 var(--zine-shadow);
     }
 
     .popover-row-hover:hover,
@@ -273,7 +344,7 @@
 }
 
 .game_description.prose :where(a) {
-    text-decoration-color: var(--accent);
+    text-decoration-color: var(--accent-fg);
     text-decoration-thickness: 2px;
     text-underline-offset: 0.2em;
 }
