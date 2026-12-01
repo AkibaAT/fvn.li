@@ -31,19 +31,19 @@
     let { children, class: className = '', hover = false, padding = 'md', variant = 'panel', tone = 'neutral', ...restProps }: Props = $props();
 
     const variantClasses: Record<CardVariant, string> = {
-        panel: 'rounded-lg border border-border bg-surface',
-        glass: 'rounded-lg border border-border bg-surface',
-        flat: 'rounded-lg border border-border bg-surface',
-        soft: 'rounded-lg border border-border bg-surface-alt',
-        outline: 'rounded-lg border border-border bg-transparent',
+        panel: 'zine-shadow rounded-[10px] border-2 border-zine-border bg-surface',
+        glass: 'zine-shadow rounded-[10px] border-2 border-zine-border bg-surface',
+        flat: 'zine-shadow rounded-[10px] border-2 border-zine-border bg-surface',
+        soft: 'rounded-[10px] border-2 border-border bg-surface-alt',
+        outline: 'rounded-[10px] border-2 border-border bg-transparent',
     };
 
     const toneClasses: Record<CardTone, string> = {
-        neutral: 'border-border',
+        neutral: '',
         primary: 'border-accent-fg',
-        success: 'border-green-600/50',
-        warning: 'border-amber-600/50',
-        danger: 'border-red-600/50',
+        success: 'border-green-600/60',
+        warning: 'border-amber-600/60',
+        danger: 'border-red-600/60',
         info: 'border-border-strong',
     };
 
@@ -55,7 +55,7 @@
         lg: 'p-6',
     };
 
-    let hoverClasses = $derived(hover ? 'transition-colors hover:border-border-strong' : '');
+    let hoverClasses = $derived(hover ? 'zine-card-hover' : '');
     let classes = $derived(cn(variantClasses[variant], toneClasses[tone], paddingClasses[padding], hoverClasses, className));
 </script>
 

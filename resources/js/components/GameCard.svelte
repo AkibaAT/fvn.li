@@ -91,7 +91,7 @@
                     onSaleToggle={handleSaleToggle}
                     onLostToggle={handleLostToggle}
                     {limit}
-                    class="bg-surface shadow-sm"
+                    class="border-ink bg-sticker font-mono font-bold text-on-sticker zine-shadow-xs"
                 />
             {/snippet}
             <div class="contents sm:hidden">{@render flags(1)}</div>
@@ -109,8 +109,12 @@
         {/if}
     </div>
 
-    <h2 class="line-clamp-2 text-md leading-snug font-semibold break-words text-fg">
-        <Link href={route('games.show', game.slug)} class="hover:underline" aria-label="View details for {game.effective_name}">
+    <h2 class="line-clamp-2 font-display text-base leading-snug font-extrabold break-words text-fg">
+        <Link
+            href={route('games.show', game.slug)}
+            class="transition-colors hover:text-accent-fg"
+            aria-label="View details for {game.effective_name}"
+        >
             {game.effective_name}
         </Link>
     </h2>
@@ -128,7 +132,7 @@
     {:else}
         <div class="flex items-center justify-between gap-x-2 pt-1.5">
             <span
-                class="min-w-0 truncate text-ui leading-snug {wordCountLabel ? 'text-fg-muted' : 'text-fg-faint'}"
+                class="min-w-0 truncate font-mono text-2xs leading-snug {wordCountLabel ? 'text-fg-muted' : 'text-fg-faint'}"
                 title={wordCountTitle ?? wordCountLabel ?? undefined}
             >
                 {wordCountLabel ?? '—'}
@@ -136,7 +140,7 @@
             <Rating score={game.rating_score} count={game.rating_count} class="shrink-0" />
         </div>
 
-        <div class="text-xs leading-snug max-sm:hidden" title={datesTitle}>
+        <div class="font-mono text-2xs leading-snug max-sm:hidden" title={datesTitle}>
             {#if releasedDate}
                 <div class="truncate text-fg-muted">Released {releasedDate}</div>
                 {#if updatedDate}

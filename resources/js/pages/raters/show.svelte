@@ -122,7 +122,7 @@
     );
 
     const phraseToneClasses = {
-        positive: 'border-accent-fg/40 bg-accent/25 text-fg dark:bg-accent/12',
+        positive: 'border-accent-fg/35 bg-accent/12 text-fg dark:bg-accent/18',
         neutral: 'border-border bg-surface-alt text-fg',
         negative: 'border-dashed border-border-strong bg-surface text-fg-muted',
     } as const;

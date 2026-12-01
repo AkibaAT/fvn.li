@@ -28,9 +28,9 @@
             outline: 'border-border-strong text-fg-muted',
         },
         primary: {
-            soft: 'border-border-strong text-fg-muted',
-            solid: 'border-accent-fg bg-accent text-on-accent',
-            outline: 'border-border-strong text-fg-muted',
+            soft: 'border-accent-fg/30 bg-accent/10 text-accent-fg dark:bg-accent/15',
+            solid: 'border-transparent bg-accent text-on-accent',
+            outline: 'border-accent-fg/50 text-accent-fg',
         },
         success: {
             soft: 'border-green-600/50 text-green-800 dark:border-green-500/40 dark:text-green-300',

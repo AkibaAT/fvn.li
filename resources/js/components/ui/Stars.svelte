@@ -12,6 +12,6 @@
 
 <div class={`flex items-center gap-0.5 ${className}`}>
     {#each stars as i (i)}
-        <StarIcon class={`h-5 w-5 ${i <= Math.floor(rating) ? 'accent-glyph' : 'fill-border'}`} />
+        <StarIcon class={`h-5 w-5 ${i <= Math.floor(rating) ? 'rating-star' : 'fill-border'}`} />
     {/each}
 </div>

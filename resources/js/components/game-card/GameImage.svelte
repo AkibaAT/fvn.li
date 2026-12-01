@@ -45,7 +45,7 @@
 
 <Link
     href={route('games.show', game.slug)}
-    class="relative block overflow-hidden rounded-md bg-surface-alt {className}"
+    class="relative block overflow-hidden rounded-md border-2 border-ink bg-surface-alt {className}"
     aria-label="View details for {gameName}"
     {onkeydown}
 >

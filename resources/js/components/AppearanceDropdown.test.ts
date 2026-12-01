@@ -13,7 +13,7 @@ describe('AppearanceDropdown', () => {
     test('marks the active option and syncs the theme colour when a mode is picked', async () => {
         document.head.innerHTML = `
             <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-            <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#222836">
+            <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1b23">
         `;
         render(AppearanceDropdown);
 
@@ -25,7 +25,7 @@ describe('AppearanceDropdown', () => {
         const metas = document.head.querySelectorAll('meta[name="theme-color"]');
         expect(metas).toHaveLength(1);
         expect(metas[0].getAttribute('media')).toBeNull();
-        expect(metas[0].getAttribute('content')).toBe('#222836');
+        expect(metas[0].getAttribute('content')).toBe('#1c1b23');
         expect(document.documentElement.classList.contains('dark')).toBe(true);
 
         await fireEvent.click(screen.getByRole('button', { name: 'Change appearance' }));

@@ -20,15 +20,15 @@
 
 {#if hasScore}
     <span
-        class={cn('inline-flex items-center gap-1 text-fg', className)}
+        class={cn('inline-flex items-center gap-1 rounded-sm border-2 border-ink bg-pop-yellow px-1.5 py-0.5 font-mono text-on-pop', className)}
         role="img"
         aria-label={ariaLabel}
         title={ariaLabel}
     >
-        <StarIcon class="accent-glyph h-2.75 w-2.75" />
-        <span class="text-xs leading-none font-semibold text-fg" aria-hidden="true">{score?.toFixed(1)}</span>
+        <StarIcon class="rating-star h-2.75 w-2.75 fill-on-pop! text-on-pop!" />
+        <span class="text-2xs leading-none font-bold text-on-pop" aria-hidden="true">{score?.toFixed(1)}</span>
         {#if hasCount}
-            <span class="text-xs leading-none text-fg-faint" aria-hidden="true">({count?.toLocaleString()})</span>
+            <span class="text-2xs leading-none text-on-pop/75" aria-hidden="true">({count?.toLocaleString()})</span>
         {/if}
     </span>
 {/if}

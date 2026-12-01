@@ -51,8 +51,12 @@
             {/if}
 
             <div class="min-w-0">
-                <h1 class="text-display font-bold text-fg max-sm:text-2xl">
-                    {title}{#if count}<span class="ml-2.5 align-baseline text-sm font-normal text-fg-faint">{count}</span>{/if}
+                <h1 class="font-display text-display font-extrabold text-fg max-sm:text-2xl">
+                    {title}{#if count}<span
+                            class="ml-3 inline-block -rotate-2 rounded-md border-2 border-ink bg-sticker px-2.5 py-0.5 align-middle font-mono text-xs font-bold text-on-sticker zine-shadow-xs"
+                        >
+                            {count}
+                        </span>{/if}
                 </h1>
 
                 {#if description}

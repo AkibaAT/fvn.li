@@ -53,7 +53,7 @@
                 <span class="flex min-w-0 items-center gap-2">
                     <span class="truncate">{field.label}</span>
                     {#if field.activeCount > 0}
-                        <span class="rounded-full border border-accent-fg bg-accent px-1.5 text-2xs font-medium text-on-accent">
+                        <span class="rounded-full bg-accent px-1.5 text-2xs font-medium text-on-accent">
                             {field.activeCount}
                         </span>
                     {/if}

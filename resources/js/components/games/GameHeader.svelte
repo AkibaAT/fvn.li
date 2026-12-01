@@ -78,7 +78,9 @@
                     <img
                         src={currentThumbnail}
                         alt={gameCoverAltText(game.name)}
-                        class="max-h-52 max-w-64 rounded-md border border-border {game.platform === 'steam' ? 'object-contain' : 'object-cover'}"
+                        class="max-h-52 max-w-64 rounded-md border-2 border-ink zine-shadow-sm {game.platform === 'steam'
+                            ? 'object-contain'
+                            : 'object-cover'}"
                     />
                 {:else}
                     <div class="flex h-36 w-64 items-center justify-center rounded-md border border-border bg-surface-alt text-ui text-fg-muted">
@@ -122,7 +124,7 @@
                     {#if editPermissions.canEdit}
                         <EditableGameName {game} {previewingVisitorView} previewName={visitorName} {onNameUpdate} />
                     {:else}
-                        <h1 class="text-display font-bold break-words text-fg">{game.effective_name}</h1>
+                        <h1 class="font-display text-display font-extrabold break-words text-fg">{game.effective_name}</h1>
                     {/if}
                     {#if game.authors}
                         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -169,7 +171,7 @@
                         <dd class="mt-0.5 text-sm font-medium text-fg">
                             {#if hasRating}
                                 <span class="inline-flex items-center gap-1">
-                                    <StarIcon class="h-3.5 w-3.5 accent-glyph" />
+                                    <StarIcon class="h-3.5 w-3.5 rating-star" />
                                     <span class="font-semibold">{game.rating_score.toFixed(1)}</span>
                                     {#if game.rating_count > 0}
                                         <span class="font-normal text-fg-faint">

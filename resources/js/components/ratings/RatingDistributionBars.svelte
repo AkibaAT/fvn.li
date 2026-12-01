@@ -15,8 +15,8 @@
         <div class="flex items-center">
             <span class="w-20 text-sm font-medium text-fg-muted">{Number(ratingKey)} {Number(ratingKey) === 1 ? 'Star' : 'Stars'}</span>
             <div class="mx-2 flex-1">
-                <div class="h-4 overflow-hidden rounded-full bg-border">
-                    <div class="h-full rounded-full accent-fill" style="width: {percentage}%"></div>
+                <div class="h-4 overflow-hidden rounded-full border border-zine-border bg-surface-alt">
+                    <div class="h-full rounded-full border-r border-ink bg-accent-secondary" style="width: {percentage}%"></div>
                 </div>
             </div>
             <div class="flex w-44 items-center justify-end gap-1 text-sm text-fg-faint">

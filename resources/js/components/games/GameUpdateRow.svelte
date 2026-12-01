@@ -70,7 +70,7 @@
 
 <ListRow data-game-update-row>
     {#snippet media()}
-        <div class="h-9 w-12 shrink-0 overflow-hidden rounded-sm bg-surface-alt sm:h-11.5 sm:w-16 lg:h-13 lg:w-18">
+        <div class="h-9 w-12 shrink-0 overflow-hidden rounded-sm border-2 border-ink bg-surface-alt sm:h-11.5 sm:w-16 lg:h-13 lg:w-18">
             {#if thumbnailUrl}
                 <img
                     src={thumbnailUrl}
@@ -85,7 +85,7 @@
 
     {#snippet body()}
         <div class="flex items-center gap-1.5">
-            <h2 class="min-w-0 truncate text-sm leading-tight font-semibold text-fg">
+            <h2 class="min-w-0 truncate font-display text-sm leading-tight font-extrabold text-fg">
                 <Link href={route('games.show', game.slug)} class="hover:underline" aria-label="View details for {game.effective_name}">
                     {game.effective_name}
                 </Link>

@@ -53,18 +53,20 @@
     const baseClasses =
         'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
-    const accentSolid = 'border border-accent-fg bg-accent text-on-accent hover:opacity-90';
-    const neutralSolid = 'bg-fg text-surface hover:opacity-90';
+    const accentSolid = 'zine-press border-2 border-ink bg-accent font-display font-bold text-on-accent';
+    const accentSoft = 'bg-accent/12 font-display font-semibold text-accent-fg hover:bg-accent/20 dark:bg-accent/18 dark:hover:bg-accent/26';
+    const accentOutline = 'zine-press border-2 border-accent-fg bg-surface font-display font-bold text-accent-fg hover:bg-accent/10';
+    const neutralSolid = 'zine-press border-2 border-ink bg-fg font-display font-bold text-surface';
     const quietSoft = 'bg-surface-alt text-fg-muted hover:text-fg';
-    const quietOutline = 'border border-border-strong bg-surface text-fg hover:border-fg';
+    const quietOutline = 'zine-press border-2 border-border-strong bg-surface font-display font-semibold text-fg hover:border-zine-border';
     const quietGhost = 'text-fg-muted hover:bg-surface-alt hover:text-fg';
     const quietLink = 'rounded-none p-0 text-fg-muted hover:text-fg hover:underline';
 
     const toneClasses: Record<ButtonTone, Record<ButtonVariant, string>> = {
         primary: {
             solid: accentSolid,
-            soft: quietSoft,
-            outline: quietOutline,
+            soft: accentSoft,
+            outline: accentOutline,
             ghost: quietGhost,
             link: quietLink,
         },
@@ -76,7 +78,7 @@
             link: quietLink,
         },
         danger: {
-            solid: 'bg-red-700 text-white hover:bg-red-800 dark:hover:bg-red-600',
+            solid: 'zine-press border-2 border-ink bg-red-700 font-display font-bold text-white hover:bg-red-800 dark:hover:bg-red-600',
             soft: 'bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-900/50',
             outline: 'border border-red-300 bg-surface text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40',
             ghost: 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40',

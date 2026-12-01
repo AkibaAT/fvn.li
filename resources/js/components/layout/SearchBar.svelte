@@ -43,7 +43,7 @@
             oninput={search.handleSearchChange}
             name="search"
             placeholder="Search titles, authors, tags"
-            class="h-8 w-full rounded-md border border-border-input bg-page pr-8 pl-8 text-ui text-fg transition-colors placeholder:text-fg-faint focus:border-fg-muted focus:outline-hidden"
+            class="h-9 w-full rounded-md border-2 border-zine-border bg-page pr-8 pl-8 text-ui text-fg transition-colors placeholder:text-fg-faint focus:border-accent-secondary focus:outline-hidden"
             autocomplete="off"
             aria-label="Search titles, authors, and tags"
         />
@@ -58,5 +58,5 @@
             </button>
         {/if}
     </div>
-    <Button type="submit" size="sm" class="h-8 py-0">Search</Button>
+    <Button type="submit" size="sm" class="h-9 py-0">Search</Button>
 </form>

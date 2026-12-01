@@ -14,24 +14,24 @@
     --color-platform-web: #4285f4;
 
     /* Chart colors */
-    --color-chart-primary: #3b82f6;
-    --color-chart-secondary: #8b5cf6;
-    --color-chart-success: #10b981;
-    --color-chart-warning: #eab308;
+    --color-chart-primary: #1f4be8;
+    --color-chart-secondary: #ff5636;
+    --color-chart-success: #16a34a;
+    --color-chart-warning: #c27a00;
 
     /* Chart background colors with alpha */
-    --color-chart-primary-bg: rgba(59, 130, 246, 0.1);
-    --color-chart-secondary-bg: rgba(139, 92, 246, 0.1);
-    --color-chart-success-bg: rgba(16, 185, 129, 0.1);
-    --color-chart-warning-bg: rgba(234, 179, 8, 0.1);
+    --color-chart-primary-bg: rgba(31, 75, 232, 0.12);
+    --color-chart-secondary-bg: rgba(255, 86, 54, 0.12);
+    --color-chart-success-bg: rgba(22, 163, 74, 0.12);
+    --color-chart-warning-bg: rgba(194, 122, 0, 0.12);
 
     /* Chart light variants */
-    --color-chart-primary-light: #93c5fd;
-    --color-chart-primary-light-bg: rgba(147, 197, 253, 0.1);
-    --color-chart-secondary-light: #c4b5fd;
-    --color-chart-secondary-light-bg: rgba(196, 181, 253, 0.1);
+    --color-chart-primary-light: #7aa7ff;
+    --color-chart-primary-light-bg: rgba(122, 167, 255, 0.14);
+    --color-chart-secondary-light: #ff9480;
+    --color-chart-secondary-light-bg: rgba(255, 148, 128, 0.14);
     --color-chart-success-light: #6ee7b7;
-    --color-chart-success-light-bg: rgba(110, 231, 183, 0.1);
+    --color-chart-success-light-bg: rgba(110, 231, 183, 0.14);
 
     /* Grid and axis colors for charts */
     --color-chart-grid-axis-label: rgb(156, 163, 175);
@@ -41,44 +41,72 @@
     --color-chart-axis-line-light: rgba(71, 85, 105, 0.6);
     --color-chart-axis-line-dark: rgba(203, 213, 225, 0.6);
 
-    --page: #edf0f4;
-    --surface: #ffffff;
-    --surface-alt: #e3e8ee;
-    --border: #d5dbe3;
-    --border-strong: #aeb8c6;
-    --border-input: #7d8799;
-    --text: #161c26;
-    --text-muted: #4b5567;
-    --text-faint: #5c6679;
+    --page: #fbf2e1;
+    --surface: #fffdf8;
+    --surface-alt: #f4e8d2;
+    --ink: #141226;
+    --border: #dccfb8;
+    --border-strong: #a2957e;
+    --border-input: #776c5a;
+    --zine-border: #141226;
+    --zine-shadow: #141226;
+    --dot-color: rgb(20 18 38 / 0.09);
+    --text: #141226;
+    --text-muted: #45405a;
+    --text-faint: #5d5670;
 
-    --accent: #f2bb4a;
-    --on-accent: var(--text);
-    --accent-fg: var(--text);
-    --logo-tile: var(--text);
+    --accent: #d9381c;
+    --on-accent: #ffffff;
+    --accent-fg: #bf2c13;
+    --accent-secondary: #1f4be8;
+    --pop-yellow: #ffd23f;
+    --pop-pink: #ff8fb4;
+    --pop-blue: #7cc8ff;
+    --pop-mint: #73e0b2;
+    --pop-violet: #b9a2ff;
+    --on-pop: #141226;
+    --sticker: var(--pop-yellow);
+    --on-sticker: var(--on-pop);
+    --rating: var(--accent);
+    --logo-tile: #141226;
+    --logo-mark: #ff5d40;
+    --logo-dot: #1f4be8;
 
     --color-progress-primary: var(--accent);
 
     --color-tooltip-background: color-mix(in srgb, var(--surface) 95%, transparent);
-    --color-tooltip-border: var(--border);
+    --color-tooltip-border: var(--zine-border);
     --color-tooltip-title: var(--text);
     --color-tooltip-body: var(--text-muted);
 }
 
 .dark {
-    --page: #171b24;
-    --surface: #222836;
-    --surface-alt: #2c3342;
-    --border: #3a4356;
-    --border-strong: #56617a;
-    --border-input: #6b7690;
-    --text: #eef1f6;
-    --text-muted: #b4bdcd;
-    --text-faint: #96a1b6;
+    --page: #15132c;
+    --surface: #211e42;
+    --surface-alt: #2d2a57;
+    --ink: #0a0918;
+    --border: #3a3670;
+    --border-strong: #5f5aa6;
+    --border-input: #8d88cf;
+    --zine-border: #6a64c2;
+    --zine-shadow: #4b3fc4;
+    --dot-color: rgb(185 162 255 / 0.1);
+    --text: #f6f4ff;
+    --text-muted: #c9c5e8;
+    --text-faint: #aaa5d3;
 
-    --accent: #f2bb4a;
-    --on-accent: var(--page);
-    --accent-fg: var(--accent);
-    --logo-tile: var(--page);
+    --accent: #ff6b4a;
+    --on-accent: #141226;
+    --accent-fg: #ff9478;
+    --accent-secondary: #7cc8ff;
+    --rating: var(--pop-yellow);
+    --logo-tile: #ff6b4a;
+    --logo-mark: #ffffff;
+    --logo-dot: #ffd23f;
+
+    --color-chart-primary: #7ba4ff;
+    --color-chart-secondary: #ff6347;
+    --color-chart-warning: #f2c94c;
 }
 
 .text-platform-windows {

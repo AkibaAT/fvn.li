@@ -83,9 +83,11 @@
     });
 </script>
 
-<a href="#main-content" class="skip-link rounded-lg border border-accent-fg bg-accent px-4 py-2 font-medium text-on-accent">Skip to main content</a>
+<a href="#main-content" class="skip-link rounded-md border-2 border-ink bg-sticker px-4 py-2 font-display font-bold text-on-sticker zine-shadow-sm">
+    Skip to main content
+</a>
 
-<div class="flex min-h-screen flex-col bg-page text-fg">
+<div class="flex min-h-screen flex-col text-fg">
     <Header />
     <FlashMessages message={flash?.message ?? undefined} error={flash?.error ?? undefined} />
 

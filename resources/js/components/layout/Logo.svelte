@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
 
-    const LOGO_VERSION = 6;
+    const LOGO_VERSION = 12;
 </script>
 
 <Link href={route('home')} class="inline-flex shrink-0 items-center rounded-md" aria-label="FVN.li home page">

@@ -199,7 +199,7 @@
                         <div class="flex items-center gap-1">
                             <div class="flex items-center gap-1">
                                 {#each Array.from({ length: review.rating }) as _, index (index)}
-                                    <StarIcon class="h-5 w-5 accent-glyph" />
+                                    <StarIcon class="h-5 w-5 rating-star" />
                                 {/each}
                             </div>
                             <div class="flex items-center">
