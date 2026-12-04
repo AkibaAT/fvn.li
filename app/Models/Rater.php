@@ -114,4 +114,16 @@ class Rater extends Model
 
         return $query->firstOrFail();
     }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_review_banned' => 'boolean',
+            'is_suspicious' => 'boolean',
+            'marked_suspicious_at' => 'datetime',
+        ];
+    }
 }

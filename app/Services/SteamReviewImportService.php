@@ -282,7 +282,8 @@ class SteamReviewImportService
                 'review' => $reviewText,
                 'published_at' => date('Y-m-d H:i:s', $reviewData['timestamp_created']),
                 'event_id' => null, // No event for Steam reviews
-                'is_visible' => true, // Auto-approve Steam reviews
+                'is_visible' => ! $rater->is_review_banned,
+                'is_moderation_hidden' => (bool) $rater->is_review_banned,
                 'is_reviewed' => true, // Mark as reviewed since it's from Steam
                 'external_metadata' => $metadata,
             ]);
