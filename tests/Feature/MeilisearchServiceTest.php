@@ -241,6 +241,58 @@ test('sorts and paginates game search results through meilisearch', function () 
         ->and($results->total())->toBe(2);
 });
 
+test('explicit sort takes precedence over relevance ranking for game searches while keeping relevance sort intact', function () {
+    $token = 'flight' . str()->lower(str()->random(6));
+    $tag = Tag::create(['name' => $token]);
+
+    // Lower-rated game matches in `name` (highest attributeRank), higher-rated matches in `tags` (lowest attributeRank)
+    $nameMatchLowRating = makeMeilisearchGame([
+        'name' => "Sky {$token} Chronicles",
+        'rating_score' => 3.5,
+        'rating_count' => 10,
+    ]);
+    $tagMatchHighRating = makeMeilisearchGame([
+        'name' => 'Wings of Tomorrow',
+        'rating_score' => 4.9,
+        'rating_count' => 25,
+    ]);
+    $tagMatchHighRating->tags()->attach($tag);
+
+    $unratedNameMatch = makeMeilisearchGame([
+        'name' => "{$token} Simulator",
+        'rating_score' => null,
+        'rating_count' => 0,
+    ]);
+
+    addMeilisearchDocument('games', $nameMatchLowRating->fresh(['tags', 'gameJams', 'gameVersions'])->toSearchableArray());
+    addMeilisearchDocument('games', $tagMatchHighRating->fresh(['tags', 'gameJams', 'gameVersions'])->toSearchableArray());
+    addMeilisearchDocument('games', $unratedNameMatch->fresh(['tags', 'gameJams', 'gameVersions'])->toSearchableArray());
+
+    $byRating = waitForMeilisearchAssertion(function () use ($token) {
+        $results = $this->service->searchGames($token, ['show_hidden' => true], 10, 1, 'rating_score', 'desc');
+        expect($results->total())->toBe(3);
+
+        return $results;
+    });
+
+    expect($byRating->pluck('id')->all())->toBe([
+        $tagMatchHighRating->id,
+        $nameMatchLowRating->id,
+        $unratedNameMatch->id,
+    ]);
+
+    // Relevance sort should still prefer `name` matches over `tags` matches
+    $byRelevance = $this->service->searchGames($token, ['show_hidden' => true], 10, 1, 'relevance', 'desc');
+    expect($byRelevance->pluck('id')->last())->toBe($tagMatchHighRating->id);
+
+    // Database fallback should also place unrated (null) games last when sorting by rating_score
+    $dbResults = $this->service->searchGamesFromDatabase($token, ['show_hidden' => true], 10, 1, 'rating_score', 'desc', []);
+    expect($dbResults->pluck('id')->all())->toBe([
+        $nameMatchLowRating->id,
+        $unratedNameMatch->id,
+    ]);
+});
+
 test('searches dialogue using the current game dialogue text index', function () {
     seedMeilisearchLanguage();
 

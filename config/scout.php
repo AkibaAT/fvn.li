@@ -298,6 +298,22 @@ return [
                     'custom_tags',
                     'tags',
                 ],
+                /*
+                 * Put `sort` ahead of relevance rules so explicit user sorts
+                 * (e.g. Highest Rated, Latest Update, Name) actually order
+                 * search results by the chosen field. When `sort=relevance`,
+                 * no `sort` parameter is sent to Meilisearch, so this rule is
+                 * a no-op and default relevance ranking applies unchanged.
+                 */
+                'rankingRules' => [
+                    'sort',
+                    'words',
+                    'typo',
+                    'proximity',
+                    'attributeRank',
+                    'wordPosition',
+                    'exactness',
+                ],
                 'displayedAttributes' => [
                     'id',
                     'name',

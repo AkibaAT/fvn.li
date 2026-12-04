@@ -323,7 +323,8 @@ class MeilisearchService
                     ->limit(1),
                 $direction
             ),
-            'rating_score', 'rating_count', 'name', 'created_at', 'first_visible_at', 'initially_published_at' => $games->orderBy($sortField, $direction),
+            'rating_score', 'first_visible_at', 'initially_published_at' => $games->orderByRaw("{$sortField} {$direction} NULLS LAST"),
+            'rating_count', 'name', 'created_at' => $games->orderBy($sortField, $direction),
             'trending', 'trending_score' => $games->orderBy('trending_score', $direction),
             default => $games->orderBy('first_visible_at', 'desc'),
         };
