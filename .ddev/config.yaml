@@ -1,7 +1,7 @@
 name: fvn-li
 type: laravel
 docroot: public
-php_version: '8.5'
+php_version: '8.6'
 nodejs_version: '24.22.1'
 webserver_type: nginx-fpm
 xdebug_enabled: true
@@ -12,7 +12,20 @@ additional_fqdns: []
 database:
     type: postgres
     version: '18'
-webimage_extra_packages: [ffmpeg, libgl1]
+webimage_extra_packages:
+    - ffmpeg
+    - libgl1
+    - php8.6-apcu
+    - php8.6-igbinary
+    - php8.6-imagick
+    - php8.6-memcached
+    - php8.6-msgpack
+    - php8.6-redis
+    - php8.6-uploadprogress
+    - php8.6-xdebug
+    - php8.6-xhprof
+    - php8.6-xmlrpc
+    - php8.6-yaml
 use_dns_when_possible: true
 composer_version: '2'
 web_environment:

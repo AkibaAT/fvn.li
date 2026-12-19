@@ -5,7 +5,7 @@ services:
     user: root
     working_dir: /var/www/html/public
     command:
-      - php8.5
+      - php8.6
       - -S
       - 0.0.0.0:8080
       - ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
@@ -22,7 +22,7 @@ services:
       RENPY_ANALYZER_SERVER: "true"
       RENPY_ANALYZER_TOKEN: ddev-renpy-analyzer
       RENPY_ANALYZER_IMAGE: ddev/ddev-webserver:${DDEV_VERSION}-${DDEV_SITENAME}-built
-      RENPY_ANALYZER_PHP_BINARY: php8.5
+      RENPY_ANALYZER_PHP_BINARY: php8.6
       RENPY_ANALYZER_TIMEOUT: ${RENPY_ANALYZER_TIMEOUT:-900}
       RENPY_ANALYZER_MEMORY: ${RENPY_ANALYZER_MEMORY:-3g}
       RENPY_ANALYZER_HOST_WORK_DIR: ${DDEV_APPROOT}/.ddev/.renpy-analyzer

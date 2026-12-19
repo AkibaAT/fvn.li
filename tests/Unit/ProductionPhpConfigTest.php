@@ -55,17 +55,17 @@ test('production docker base image is pinned to an immutable php patch image dig
     expect(version_compare($version[1] ?? '0', '1.13.2', '>='))->toBeTrue();
 
     expect($baseImage)
-        ->toMatch('/^dunglas\/frankenphp:\d+\.\d+\.\d+-php8\.5\.\d+@sha256:[a-f0-9]{64}$/')
+        ->toMatch('/^dunglas\/frankenphp:\d+\.\d+\.\d+-php8\.6\.\d+@sha256:[a-f0-9]{64}$/')
         ->toContain('@sha256:')
-        ->not->toMatch('/^dunglas\/frankenphp:php8\.5(@|$)/');
+        ->not->toMatch('/^dunglas\/frankenphp:php8\.6(@|$)/');
 });
 
 test('production php includes the October 2026 critical security fixes', function () {
     $dockerfile = file_get_contents(productionDockerFile('docker/app/Dockerfile'));
-    preg_match('/-php(8\.5\.\d+)@/', $dockerfile, $matches);
+    preg_match('/-php(8\.\d+\.\d+)@/', $dockerfile, $matches);
 
-    // CVE-2026-109618 and CVE-2026-109619 require the 2026-10-21 security release.
-    expect(version_compare($matches[1] ?? '0', '8.5.12', '>='))->toBeTrue();
+    // CVE-2026-109618 and CVE-2026-109619 require PHP 8.5.12+ (or PHP 8.6+).
+    expect(version_compare($matches[1] ?? '0', '8.6.0', '>='))->toBeTrue();
 });
 
 test('dependabot scans all maintained container definitions', function () {
