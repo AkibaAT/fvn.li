@@ -165,7 +165,7 @@ class RefreshSteamGames extends Command
 
                 // Sync reviews if requested
                 if ($this->option('update-reviews')) {
-                    if (! $game->steam_app_id) {
+                    if (! $game->isSteamGame() && ! $game->steam_app_id) {
                         $this->warn('  Skipping Steam reviews (missing steam_app_id)');
                     } else {
                         $this->info('Syncing all reviews from Steam...');

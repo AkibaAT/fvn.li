@@ -231,11 +231,11 @@ it('counts an error when Steam returns a non-JSON, malformed, or failing respons
     'rate limited' => fn () => new Response(429, [], ''),
 ]);
 
-it('rejects non-Steam games and Steam games without app IDs', function () {
+it('rejects games without Steam app IDs', function () {
     $service = new SteamReviewImportService;
 
-    expect(fn () => $service->syncAllReviews(Game::factory()->create(['platform' => 'itch_io'])))
-        ->toThrow(Exception::class, 'Game is not a Steam game');
+    expect(fn () => $service->syncAllReviews(Game::factory()->create(['platform' => 'itch_io', 'steam_app_id' => null])))
+        ->toThrow(Exception::class, 'Game does not have a Steam App ID');
 
     expect(fn () => $service->syncAllReviews(steamImportGame(['steam_app_id' => null])))
         ->toThrow(Exception::class, 'Game does not have a Steam App ID');
