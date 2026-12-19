@@ -214,7 +214,7 @@ ddev bun format:check
 ## DDEV Conventions
 
 - Run Composer and bun inside DDEV: `ddev composer <cmd>`, `ddev bun <cmd>`.
-- PHP Linting: `ddev composer lint` (PHP/Duster), `ddev composer lint:fix`.
+- PHP Linting & Analysis: `ddev composer lint` (Laravel Pint), `ddev composer lint:fix`, `ddev composer analyse` (Larastan).
 - Frontend Linting: `ddev bun lint`, `ddev bun format`.
 - Git hooks run linters and tests via DDEV. Enable with `composer hooks:install` and ensure hooks are executable.
 - Testing URL: `fvn-li-testing.ddev.site` is configured via DDEV `additional_fqdns`. Run `ddev restart` after pulling

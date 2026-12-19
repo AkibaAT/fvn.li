@@ -45,6 +45,7 @@
     },
     "require-dev": {
         "fakerphp/faker": "*",
+        "larastan/larastan": "^3.0",
         "laravel/boost": "*",
         "laravel/pail": "*",
         "laravel/pint": "*",
@@ -52,8 +53,7 @@
         "nunomaduro/collision": "*",
         "pestphp/pest-plugin-browser": "^5.0",
         "pestphp/pest-plugin-laravel": "^5.0",
-        "spatie/laravel-ignition": "*",
-        "tightenco/duster": "*"
+        "spatie/laravel-ignition": "*"
     },
     "autoload": {
         "psr-4": {
@@ -109,8 +109,9 @@
         "test:unit": "php artisan test --env=testing --testsuite=Unit",
         "test:feature": "php artisan test --env=testing --testsuite=Feature",
         "migrate:test": "php artisan migrate:fresh --seed --env=testing",
-        "lint": "php vendor/bin/duster lint",
-        "lint:fix": "php vendor/bin/duster fix",
+        "lint": "XDEBUG_MODE=off php vendor/bin/pint --test --parallel",
+        "lint:fix": "XDEBUG_MODE=off php vendor/bin/pint --parallel",
+        "analyse": "XDEBUG_MODE=off php vendor/bin/phpstan analyse --memory-limit=1G",
         "hooks:install": "git config core.hooksPath .githooks"
     },
     "extra": {

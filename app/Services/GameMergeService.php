@@ -81,7 +81,7 @@ class GameMergeService
             $sourceItchId = $source->itch_id;
             $sourceSteamAppId = $source->steam_app_id;
             $sourceUrls = $source->getAllUrls();
-            $sourceAdditionalLinks = is_array($source->additional_links) ? $source->additional_links : [];
+            $sourceAdditionalLinks = $source->additional_links;
             $sourcePricing = $this->extractPricingMap($source);
             $targetPricing = $this->extractPricingMap($target);
 
@@ -111,7 +111,7 @@ class GameMergeService
 
             // Merge additional links (deduplicated by URL).
             if ($sourceAdditionalLinks !== []) {
-                $targetLinks = is_array($target->additional_links) ? $target->additional_links : [];
+                $targetLinks = $target->additional_links;
                 $existingUrls = [];
                 foreach ($targetLinks as $link) {
                     if (is_array($link) && ! empty($link['url'])) {

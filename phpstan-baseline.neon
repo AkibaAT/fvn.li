@@ -1,0 +1,1507 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Call to an undefined method Dom\\Document\:\:saveHTML\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Console/Commands/BackfillRatings.php
+
+		-
+			message: '#^Method App\\Console\\Commands\\BanRater\:\:resolveTargets\(\) should return array\{raters\: Illuminate\\Support\\Collection\<int, App\\Models\\Rater\>, user\: App\\Models\\User\|null\}\|null but returns array\{raters\: Illuminate\\Support\\Collection\<int, App\\Models\\Rater\>, user\: Illuminate\\Database\\Eloquent\\Model\|null\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Console/Commands/BanRater.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 2
+			path: app/Console/Commands/CreateChangeLogPartitions.php
+
+		-
+			message: '#^Command "games\:import\-stats" does not have option "all"\.$#'
+			identifier: larastan.console.undefinedOption
+			count: 1
+			path: app/Console/Commands/ImportGameVersionStats.php
+
+		-
+			message: '#^Variable \$gameId might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: app/Console/Commands/ImportGameVersionStats.php
+
+		-
+			message: '#^Call to an undefined method Dom\\Document\:\:saveHTML\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Console/Commands/ImportRatings.php
+
+		-
+			message: '#^Access to an undefined property App\\Console\\Commands\\MeilisearchReindex\:\:\$bar\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Console/Commands/MeilisearchReindex.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\DenKitStashPersistenceService\:\:persistOptimizedArchive\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Console/Commands/PersistOptimizedGameVersionsToButler.php
+
+		-
+			message: '#^Parameter \#1 \$notification of method App\\Console\\Commands\\ProcessPushNotifications\:\:processIndividualNotification\(\) expects App\\Models\\NotificationQueue, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Console/Commands/ProcessPushNotifications.php
+
+		-
+			message: '#^Parameter \#1 \$notification of method App\\Console\\Commands\\ProcessPushNotifications\:\:releaseBlocked\(\) expects App\\Models\\NotificationQueue, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Console/Commands/ProcessPushNotifications.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\MultiServerNotificationService\:\:queueGameUpdate\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Console/Commands/QueueGameUpdateNotifications.php
+
+		-
+			message: '#^Parameter \#1 \$version of method App\\Services\\GameStatsService\:\:saveVersionStats\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Console/Commands/ReimportGameVersion.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Console\\Commands\\ReimportGameVersion\:\:persistStoredArchive\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Console/Commands/ReimportGameVersion.php
+
+		-
+			message: '#^Method App\\Console\\Commands\\ReprocessCurrentGameArchive\:\:getCurrentVersion\(\) should return App\\Models\\GameVersion\|null but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Console/Commands/ReprocessCurrentGameArchive.php
+
+		-
+			message: '#^Method App\\Console\\Commands\\ReprocessCurrentGameArchive\:\:getCurrentVersion\(\) should return App\\Models\\GameVersion\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Console/Commands/ReprocessCurrentGameArchive.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:dueForStatsExtraction\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Console/Commands/RetryGameStats.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:recordStatsFailure\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Console/Commands/RetryGameStats.php
+
+		-
+			message: '#^Call to an undefined method App\\Services\\SteamReviewImportService\:\:importReviews\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/AdditionRequests/AdditionRequestResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:approve\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/AdditionRequests/AdditionRequestResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getPlatformName\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Filament/Resources/AdditionRequests/AdditionRequestResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getPrimaryUrl\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/AdditionRequests/AdditionRequestResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isPending\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/AdditionRequests/AdditionRequestResource.php
+
+		-
+			message: '#^Parameter \#1 \$game of method App\\Services\\GameDataSyncService\:\:loadFullDetails\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/AdditionRequests/AdditionRequestResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isClosed\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/BugReports/BugReportResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:markAsResolved\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/BugReports/BugReportResource.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{iso_code\: mixed, is_available\: mixed\}, Closure\(App\\Models\\VersionSupportedLanguage\)\: array\{iso_code\: mixed, is_available\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/GameVersions/Pages/CreateGameVersion.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\GameVersionStatsImportService\:\:importFromStorage\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/GameVersions/Pages/CreateGameVersion.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{iso_code\: mixed, is_available\: mixed\}, Closure\(App\\Models\\VersionSupportedLanguage\)\: array\{iso_code\: mixed, is_available\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/GameVersions/Pages/EditGameVersion.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\GameVersionStatsImportService\:\:importFromStorage\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|int\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/GameVersions/Pages/EditGameVersion.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{iso_code\: mixed, is_available\: mixed\}, Closure\(App\\Models\\VersionSupportedLanguage\)\: array\{iso_code\: mixed, is_available\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/GameVersions/Pages/ViewGameVersion.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\GameVersionStatsImportService\:\:importFromStorage\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|int\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Filament/Resources/GameVersions/Pages/ViewGameVersion.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getDisplayName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Filament/Resources/GameVersions/RelationManagers/CharacterStatsRelationManager.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type mixed\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Filament/Resources/ReviewReports/Pages/ViewReviewReport.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Filament/Resources/ReviewReports/ReviewReportResource.php
+
+		-
+			message: '#^Parameter \#1 \$user of method App\\Models\\AdditionRequest\:\:addUser\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotAdditionRequestController.php
+
+		-
+			message: '#^Parameter \#4 \$version of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotCatalogItemController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_android" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotCatalogItemController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_ignored" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotCatalogItemController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:channelIds\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Http/Controllers/Api/DiscordBotServerController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isBotOnlyContent\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Http/Controllers/Api/DiscordBotServerController.php
+
+		-
+			message: '#^Parameter \#1 \$server of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\DiscordServer, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotServerController.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotServerController.php
+
+		-
+			message: '#^Parameter \#4 \$gameVersion of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Api/DiscordBotServerController.php
+
+		-
+			message: '#^Parameter \#5 \$gameVersion of method App\\Services\\MultiServerNotificationService\:\:queueServerNotification\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotServerController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotServerController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getPrimaryUrl\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotVoteController.php
+
+		-
+			message: '#^Parameter \#1 \$array of function usort contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 2
+			path: app/Http/Controllers/Api/DiscordBotVoteController.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function usort contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 2
+			path: app/Http/Controllers/Api/DiscordBotVoteController.php
+
+		-
+			message: '#^Parameter \#4 \$gameVersion of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotVoteController.php
+
+		-
+			message: '#^Parameter \#4 \$version of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/DiscordBotVoteController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:recent\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: app/Http/Controllers/Api/DiscordNotificationHistoryController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getStatsForLanguage\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/DiscordNotificationsController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getThumbnailUrl\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/DiscordNotificationsController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:userProgress\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/DiscordNotificationsController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\NotificationQueue\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/DiscordNotificationsController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 4
+			path: app/Http/Controllers/Api/DiscordNotificationsController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>timestamp" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Api/DiscordNotificationsController.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/Api/GameReviewsController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:markDiscordUnverified\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Dashboard/DashboardNotificationController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>effective_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Dashboard/DigestNotificationController.php
+
+		-
+			message: '#^Parameter \#1 \$account of method App\\Services\\ItchioGameOwnershipSyncService\:\:sync\(\) expects App\\Models\\SocialAccount, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Dashboard/ItchioGameOwnershipController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:markDiscordUnverified\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Dashboard/NotificationHealthController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:entries\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Dashboard/UserAccountController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getThumbnailUrl\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>excluded_tags" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>preferred_languages" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, 100\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Http/Controllers/DialogueController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\DiscordConfigController\:\:getManagedGuildsForDiscordAccount\(\) never assigns null to &\$loadedFromDiscord so it can be removed from the by\-ref type\.$#'
+			identifier: parameterByRef.unusedType
+			count: 1
+			path: app/Http/Controllers/DiscordConfigController.php
+
+		-
+			message: '#^Parameter \#1 \$discordAccount of method App\\Http\\Controllers\\DiscordConfigController\:\:getManagedGuildsForDiscordAccount\(\) expects App\\Models\\SocialAccount, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/DiscordConfigController.php
+
+		-
+			message: '#^Parameter \#4 \$gameVersion of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/DiscordConfigController.php
+
+		-
+			message: '#^Parameter \#4 \$version of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/DiscordConfigController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, mixed\>, Closure\(App\\Models\\DiscordServerCustomEntry\)\: array\<string, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/DiscordCustomEntryController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_update_crosspost_enabled" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/DiscordCustomEntryController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:assignAuthorUser\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Games/GamesDisplayController.php
+
+		-
+			message: '#^Called ''pluck'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Http/Controllers/Games/GamesDisplayController.php
+
+		-
+			message: '#^Parameter \#1 \$version of method App\\Http\\Controllers\\Games\\GamesDisplayController\:\:formatSupportedLanguages\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Games/GamesDisplayController.php
+
+		-
+			message: '#^Parameter \#2 \$versions of method App\\Services\\DenKitStashPersistenceService\:\:persistedArchiveAvailability\(\) expects iterable\<App\\Models\\GameVersion\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Games/GamesDisplayController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>total_count" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Games/GamesDisplayController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:assignAuthorUser\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Games/GamesReviewController.php
+
+		-
+			message: '#^Parameter \#2 \$default of method Illuminate\\Http\\Request\:\:boolean\(\) expects bool, null given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Http/Controllers/Games/GamesSearchController.php
+
+		-
+			message: '#^Variable \$searchQuery might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: app/Http/Controllers/Games/GamesSearchController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\GameVersion\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Games/GamesVersionController.php
+
+		-
+			message: '#^Parameter \#2 \$versions of method App\\Services\\DenKitStashPersistenceService\:\:persistedArchiveAvailability\(\) expects iterable\<App\\Models\\GameVersion\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Games/GamesVersionController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, version\: mixed, published_at\: mixed\}, Closure\(App\\Models\\GameVersion\)\: array\{id\: int, version\: mixed, published_at\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Games/RouteMapController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\GameVersion\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Games/RouteMapController.php
+
+		-
+			message: '#^Parameter \#1 \$version of method App\\Http\\Controllers\\Games\\RouteMapController\:\:getAvailableLanguageCodes\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Games/RouteMapController.php
+
+		-
+			message: '#^Parameter \#1 \$version of method App\\Services\\RouteGraphService\:\:storedGraph\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Games/RouteMapController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Support\\Collection\<\(int\|string\), mixed\>\:\:load\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/HomeController.php
+
+		-
+			message: '#^Called ''pluck'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Http/Controllers/RatingsController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Http/Controllers/RatingsController.php
+
+		-
+			message: '#^Variable \$raterPayload in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 2
+			path: app/Http/Controllers/RatingsController.php
+
+		-
+			message: '#^Call to an undefined method Laravel\\Socialite\\Contracts\\Provider\:\:setScopes\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: app/Http/Controllers/SocialAuthController.php
+
+		-
+			message: '#^Call to an undefined method Laravel\\Socialite\\Contracts\\Provider\:\:userFromToken\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/SocialAuthController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SocialAuthController\:\:findOrCreateUser\(\) should return App\\Models\\User but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/SocialAuthController.php
+
+		-
+			message: '#^Parameter \#2 \$otherUser of method App\\Services\\AccountMergeService\:\:mergeAccounts\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/SocialAuthController.php
+
+		-
+			message: '#^Offset ''status_text'' on array\{name\: mixed, type\: mixed, schedule\: mixed, timezone\: mixed, last_started\: mixed, last_finished\: mixed, last_failed\: mixed, last_skipped\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 3
+			path: app/Http/Controllers/SystemStatusController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>excluded_tags" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/UserPreferencesController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>preferred_languages" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/UserPreferencesController.php
+
+		-
+			message: '#^Right side of \|\| is always false\.$#'
+			identifier: booleanOr.rightAlwaysFalse
+			count: 1
+			path: app/Http/Controllers/VnLists/VnListCrudController.php
+
+		-
+			message: '#^Parameter \#2 \$values of method Symfony\\Component\\HttpFoundation\\ResponseHeaderBag\:\:set\(\) expects array\<string\>\|string\|null, int\<0, max\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Middleware/PerformanceMonitoring.php
+
+		-
+			message: '#^Instanceof between Laravel\\Sanctum\\PersonalAccessToken and Laravel\\Sanctum\\TransientToken will always evaluate to false\.$#'
+			identifier: instanceof.alwaysFalse
+			count: 1
+			path: app/Http/Middleware/RequireSanctumTokenAbility.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Jobs/ProcessAuditLog.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\AdditionRequest\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/AdditionRequest.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/AdditionRequest.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\BugReport\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/BugReport.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\BugReportComment\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/BugReportComment.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_android" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Concerns/HasGameAttributes.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_linux" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Concerns/HasGameAttributes.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_mac" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Concerns/HasGameAttributes.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_web" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Concerns/HasGameAttributes.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_windows" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Concerns/HasGameAttributes.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Models/Concerns/HasGamePricing.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between array\<mixed\> and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/Concerns/HasGamePricing.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between mixed and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/Concerns/HasGamePricing.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between null and null will always evaluate to true\.$#'
+			identifier: identical.alwaysTrue
+			count: 1
+			path: app/Models/Concerns/HasGamePricing.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getCharacterStatsForLanguage\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/Game.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getStatsForLanguage\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Models/Game.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:languageStats\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Models/Game.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:supportedLanguages\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: app/Models/Game.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Models/GameDialogueText.php
+
+		-
+			message: '#^Property App\\Models\\GameDialogueText\:\:\$id \(int\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Models/GameDialogueText.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\GameDialogueText\:\:characterNameMapForGame\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 1
+			path: app/Models/GameDialogueText.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\GameDialogueText\:\:forGameSql\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 1
+			path: app/Models/GameDialogueText.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\GameDialogueText\:\:indexSearchDocumentBatch\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 4
+			path: app/Models/GameDialogueText.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\GameDialogueText\:\:staleSearchDocumentIdsForGame\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 1
+			path: app/Models/GameDialogueText.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/GameDialogueText.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:fileTypes\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/GameVersion.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:gameVersions\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/GameVersion.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\NotificationHistory\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/NotificationHistory.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$hidden is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$hidden\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\UserGameProgress\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/UserGameProgress.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\VnList\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/VnList.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\VnListEntry\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/VnListEntry.php
+
+		-
+			message: '#^Property App\\Providers\\EventServiceProvider\:\:\$listen \(array\<class\-string, array\<int, class\-string\>\>\) does not accept default value of type array\<string, list\<string\>\>\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: app/Providers/EventServiceProvider.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#1 \$game of method App\\Services\\AndroidBuildArchiveResolver\:\:resolve\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#1 \$game of method App\\Services\\AndroidBuildService\:\:getOrCreateKeystore\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\AndroidBuildService\:\:buildAndroidApk\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\AndroidBuildService\:\:storeApk\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\AndroidBuildArchiveResolver\:\:resolve\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\AndroidBuildService\:\:isEligibleForAndroidBuild\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#3 \$version of method App\\Services\\AndroidBuildService\:\:buildAndroidApk\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#3 \$version of method App\\Services\\AndroidBuildService\:\:storeApk\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Property App\\Services\\AndroidBuildService\:\:\$archiveService is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Services/AndroidBuildService.php
+
+		-
+			message: '#^Parameter \#2 \$contents of static method Illuminate\\Support\\Facades\\File\:\:put\(\) expects string, Intervention\\Image\\Interfaces\\EncodedImageInterface given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/AndroidIconService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-array\<string, string\> and array\{\} will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/ArchiveMediaOptimizer.php
+
+		-
+			message: '#^If condition is always true\.$#'
+			identifier: if.alwaysTrue
+			count: 3
+			path: app/Services/AuditContextBuilder.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: app/Services/AuditContextBuilder.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Services/AuditContextBuilder.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ZipArchive and ''getExternalAttribut…'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/DenKitStashPersistenceService.php
+
+		-
+			message: '#^Instanceof between App\\Models\\GameVersion and App\\Models\\GameVersion will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Services/DenKitStashPersistenceService.php
+
+		-
+			message: '#^Offset ''name'' on array\{name\: string, index\: int, crc\: int, size\: int, mtime\: int, comp_size\: int, comp_method\: int, encryption_method\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/DenKitStashPersistenceService.php
+
+		-
+			message: '#^Offset ''size'' on array\{name\: string, index\: int, crc\: int, size\: int, mtime\: int, comp_size\: int, comp_method\: int, encryption_method\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/DenKitStashPersistenceService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>row_count" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/DialogueWordFrequencyService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>total_characters" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/DialogueWordFrequencyService.php
+
+		-
+			message: '#^Parameter \#4 \$gameVersion of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordCatalogMessageSyncService.php
+
+		-
+			message: '#^Parameter \#4 \$version of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Discord/DiscordCatalogMessageSyncService.php
+
+		-
+			message: '#^Parameter \#4 \$gameVersion of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordCatalogRebuilder.php
+
+		-
+			message: '#^Parameter \#4 \$version of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordCatalogRebuilder.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_android" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordCatalogSearchPresenter.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_fvn_li_link_disabled" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordCatalogSearchPresenter.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:formatNotification\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:languageStats\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>discord_server_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_android" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_fvn_li_link_disabled" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>update_cooldown_days" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type stdClass\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordEmbedRendererService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>discord_tags" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordRoutingService.php
+
+		-
+			message: '#^Parameter \#1 \$game of method App\\Services\\Discord\\DiscordCatalogMessageSyncService\:\:queueForGame\(\) expects App\\Models\\Game\|int, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#1 \$game of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:computeVersionTextTelemetry\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#1 \$server of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\DiscordServer, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#1 \$server of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\DiscordServer, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#1 \$server of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderUpdateApprovalPayload\(\) expects App\\Models\\DiscordServer, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#1 \$server of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\DiscordServer, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#1 \$server of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\DiscordServer, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#1 \$server of method App\\Services\\Discord\\DiscordUpdateReviewService\:\:daysSinceLastAnnouncement\(\) expects App\\Models\\DiscordServer, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderUpdateApprovalPayload\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\Discord\\DiscordUpdateReviewService\:\:daysSinceLastAnnouncement\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#4 \$gameVersion of method App\\Services\\Discord\\DiscordRoutingService\:\:evaluateRoutes\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Parameter \#4 \$version of method App\\Services\\Discord\\DiscordEmbedRendererService\:\:renderPayload\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_update_crosspost_enabled" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/DiscordUpdateReviewService.php
+
+		-
+			message: '#^Method App\\Services\\Discord\\DiscordUserInstallService\:\:userForDiscordId\(\) should return App\\Models\\User\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Discord/DiscordUserInstallService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Discord/FvnBotImportService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>routing_rules" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Discord/FvnBotImportService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>source_language_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/EssentialCharacterService.php
+
+		-
+			message: '#^Offset ''nlink'' on array\{0\: int, 1\: int, 2\: int, 3\: int, 4\: int, 5\: int, 6\: int, 7\: int, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/GameArchiveOptimizationService.php
+
+		-
+			message: '#^Method App\\Services\\GameArchiveService\:\:downloadAndProcessToTemp\(\) should return array\{temp_path\: string, temp_dir\: string, stats\: array\|null, filename\: string, upload_id\: int\} but returns array\{temp_path\: string, temp_dir\: string, stats\: App\\Support\\Stats\\StatsPayload\|null, filename\: string, upload_id\: int\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/GameArchiveService.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Services/GameArchiveService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:languageStats\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:recordStatsFailure\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:dueForStatsExtraction\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Offset ''temp_dir'' on array\{temp_path\: string, temp_dir\: string, stats\: array\|null, filename\: string, upload_id\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Parameter \#1 \$version of method App\\Services\\GameStatsService\:\:saveVersionStats\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Parameter \#1 \$version of method App\\Services\\GameStatsService\:\:saveVersionStats\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Parameter \#2 \$gameVersion of method App\\Services\\GameDataSyncService\:\:copyLanguageSupport\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\GameDataSyncService\:\:persistArchiveResultToRepository\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\GameDataSyncService\:\:persistArchiveResultToRepository\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Parameter \#2 \$version of method App\\Services\\GameVersionArchiveRepositoryService\:\:discardLocalArchive\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Variable \$existingVersion might not be defined\.$#'
+			identifier: variable.undefined
+			count: 5
+			path: app/Services/GameDataSyncService.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: app/Services/GameJamScrapeService.php
+
+		-
+			message: '#^Parameter \#2 \$default of method Illuminate\\Http\\Request\:\:boolean\(\) expects bool, null given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Services/GameSearchFilterService.php
+
+		-
+			message: '#^Parameter \#2 \$game of method App\\Services\\GameStatsRouteGraphPersister\:\:mapTranslationKeys\(\) expects App\\Models\\Game\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/GameStatsRouteGraphPersister.php
+
+		-
+			message: '#^Parameter \#3 \$game of method App\\Services\\LanguageMappingService\:\:resolvePayloadLanguageCodes\(\) expects App\\Models\\Game\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameStatsService.php
+
+		-
+			message: '#^Parameter \#4 \$game of method App\\Services\\GameStatsDialoguePersister\:\:calculateStatsAndReportDiscrepancies\(\) expects App\\Models\\Game\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameStatsService.php
+
+		-
+			message: '#^Parameter \#4 \$game of method App\\Services\\GameStatsDialoguePersister\:\:save\(\) expects App\\Models\\Game\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameStatsService.php
+
+		-
+			message: '#^Property App\\Services\\GameStatsService\:\:\$characterStatsService is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Services/GameStatsService.php
+
+		-
+			message: '#^Offset ''channel'' on array\{status\: string, target\: string, channel\: string, build_id\?\: int\|null, output\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/GameVersionArchiveRepositoryService.php
+
+		-
+			message: '#^Offset ''target'' on array\{status\: string, target\: string, channel\: string, build_id\?\: int\|null, output\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/GameVersionArchiveRepositoryService.php
+
+		-
+			message: '#^Parameter \#4 \$game of method App\\Services\\GameStatsService\:\:saveVersionStats\(\) expects App\\Models\\Game\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/GameVersionStatsImportService.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 2
+			path: app/Services/GamesSearchMetaBuilder.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Sabberworm\\CSS\\Value\\RuleValueList and ''render'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/ItchCssProcessor.php
+
+		-
+			message: '#^Instanceof between Sabberworm\\CSS\\CSSList\\CSSListItem and Sabberworm\\CSS\\CSSList\\KeyFrame will always evaluate to false\.$#'
+			identifier: instanceof.alwaysFalse
+			count: 1
+			path: app/Services/ItchCssProcessor.php
+
+		-
+			message: '#^Instanceof between Sabberworm\\CSS\\Property\\Declaration and Sabberworm\\CSS\\Property\\Declaration will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Services/ItchCssProcessor.php
+
+		-
+			message: '#^Instanceof between Sabberworm\\CSS\\Property\\Selector and Sabberworm\\CSS\\Property\\Selector will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 2
+			path: app/Services/ItchCssProcessor.php
+
+		-
+			message: '#^Instanceof between Sabberworm\\CSS\\RuleSet\\DeclarationBlock and Sabberworm\\CSS\\RuleSet\\RuleSet will always evaluate to false\.$#'
+			identifier: instanceof.alwaysFalse
+			count: 1
+			path: app/Services/ItchCssProcessor.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 1
+			path: app/Services/ItchCssProcessor.php
+
+		-
+			message: '#^Property App\\Models\\Game\:\:\$pendingGameJamId \(array\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: app/Services/ItchGameMetadataExtractor.php
+
+		-
+			message: '#^Cannot access property \$parentNode on class\-string\|object\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Services/ItchHtmlProcessor.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:onStorePlatforms\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MeilisearchService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:publicContent\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MeilisearchService.php
+
+		-
+			message: '#^Method App\\Services\\MeilisearchService\:\:searchGames\(\) should return Illuminate\\Pagination\\LengthAwarePaginator but returns Illuminate\\Contracts\\Pagination\\LengthAwarePaginator\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/MeilisearchService.php
+
+		-
+			message: '#^Method App\\Services\\MeilisearchService\:\:searchTags\(\) should return Illuminate\\Pagination\\LengthAwarePaginator but returns Illuminate\\Contracts\\Pagination\\LengthAwarePaginator\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/MeilisearchService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:formatNotification\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MultiServerNotificationService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:pending\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/MultiServerNotificationService.php
+
+		-
+			message: '#^Parameter \#5 \$gameVersion of method App\\Services\\MultiServerNotificationService\:\:queueServerNotification\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/MultiServerNotificationService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>is_update_crosspost_enabled" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/MultiServerNotificationService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>update_cooldown_days" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/MultiServerNotificationService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int\<1, max\> and 0 will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/RatingAnalyticsService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getThumbnailUrl\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Services/RatingPresenter.php
+
+		-
+			message: '#^Variable \$conditions in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: app/Services/RouteGraphPostProcessor.php
+
+		-
+			message: '#^Property App\\Services\\RouteGraphService\:\:\$choiceAccessor is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Services/RouteGraphService.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 2
+			path: app/Services/RouteGraphService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>file_path" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/RouteGraphService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>source_language_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/RouteGraphWordCountService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:addSupportedLanguage\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/SteamDataSyncService.php
+
+		-
+			message: '#^Call to function is_array\(\) with Illuminate\\Contracts\\Foundation\\Application will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 2
+			path: app/Support/Diagnostics/DiagnosticLogManager.php
+
+		-
+			message: '#^Call to function is_object\(\) with Illuminate\\Contracts\\Foundation\\Application will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 5
+			path: app/Support/Diagnostics/DiagnosticLogManager.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Contracts\\Foundation\\Application and ''runningUnitTests'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Support/Diagnostics/DiagnosticLogManager.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Contracts\\Foundation\\Application and ''storagePath'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Support/Diagnostics/DiagnosticLogManager.php
+
+		-
+			message: '#^Offset ''function'' on array\{function\: string, line\?\: int, file\?\: string, class\?\: class\-string, type\?\: ''\-\>''\|''\:\:'', args\?\: list\<mixed\>, object\?\: object\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Support/Diagnostics/DiagnosticLogManager.php
+
+		-
+			message: '#^Parameter \#2 \$level of class Monolog\\Handler\\StreamHandler constructor expects 100\|200\|250\|300\|400\|500\|550\|600\|''ALERT''\|''alert''\|''CRITICAL''\|''critical''\|''DEBUG''\|''debug''\|''EMERGENCY''\|''emergency''\|''ERROR''\|''error''\|''INFO''\|''info''\|''NOTICE''\|''notice''\|''WARNING''\|''warning''\|Monolog\\Level, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Diagnostics/DiagnosticLogManager.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Support/Stats/ArrayStatsPayload.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Support/Stats/NdjsonStatsPayload.php
+
+		-
+			message: '#^Offset 2 on array\{non\-empty\-string, non\-empty\-string, string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/ValueObjects/Upload.php
+
+		-
+			message: '#^Class Laravel\\Lumen\\Application not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: config/clockwork.php

@@ -1,0 +1,22 @@
+includes:
+    - phpstan-baseline.neon
+    - vendor/larastan/larastan/extension.neon
+    - vendor/nesbot/carbon/extension.neon
+
+parameters:
+    paths:
+        - app/
+        - config/
+        - database/
+        - routes/
+
+    level: 5
+
+    phpVersion: 80600
+
+    # This project uses a squashed PostgreSQL schema dump (database/schema/pgsql-schema.sql),
+    # which Larastan's MySQL-only SQL schema parser cannot read. Treat Eloquent models as
+    # dynamic property bags so columns from pgsql-schema.sql don't produce false positives
+    # while keeping full method, relation, and type checking across the codebase.
+    universalObjectCratesClasses:
+        - Illuminate\Database\Eloquent\Model

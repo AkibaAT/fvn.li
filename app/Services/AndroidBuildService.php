@@ -478,8 +478,6 @@ class AndroidBuildService
      */
     private function storeApk(string $apkPath, Game $game, GameVersion $version, AndroidBuild $build): string
     {
-        // @phpstan-ignore-next-line
-
         $storagePath = "public/android_builds/{$game->id}/{$version->id}";
         $filename = "fvn-li-{$game->slug}-{$version->version}.apk";
 
