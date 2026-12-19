@@ -13,6 +13,7 @@ export DB_DATABASE="${DB_DATABASE:-db_test}"
 export SCOUT_DRIVER="${SCOUT_DRIVER:-collection}"
 export MEILISEARCH_HOST="${MEILISEARCH_HOST:-http://localhost:9999}"
 export SESSION_DRIVER="${SESSION_DRIVER:-database}"
+export XDEBUG_MODE="${XDEBUG_MODE:-off}"
 
 SERVER_PID=""
 SCREENSHOT_DIR="tests/Browser/Screenshots"

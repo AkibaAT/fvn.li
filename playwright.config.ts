@@ -15,6 +15,7 @@ const testingEnvPrefix = [
   'MEILISEARCH_HOST=http://localhost:9999',
   'SESSION_DRIVER=database',
   'PHP_CLI_SERVER_WORKERS=16',
+  'XDEBUG_MODE=off',
 ].join(' ');
 
 export default defineConfig({
@@ -40,7 +41,7 @@ export default defineConfig({
 
   webServer: shouldStartLaravelServer
     ? {
-        command: `bun run build && ${testingEnvPrefix} php artisan migrate:fresh --env=testing && ${testingEnvPrefix} php artisan serve --env=testing --host=0.0.0.0 --port=8088 --no-reload`,
+        command: `bun run build && ${testingEnvPrefix} php artisan migrate:fresh --env=testing && cd public && exec env ${testingEnvPrefix} php -S 0.0.0.0:8088 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
         url: 'http://127.0.0.1:8088/login',
         reuseExistingServer: true,
         timeout: 120_000,
