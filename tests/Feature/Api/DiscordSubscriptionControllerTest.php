@@ -9,6 +9,7 @@ use App\Models\GameDiscordSubscription;
 use App\Models\SocialAccount;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
 function discordSubscriptionOwner(): array
@@ -98,7 +99,7 @@ it('manages Discord server tag subscriptions', function () {
     expect(DiscordServerTag::query()->count())->toBe(0);
 });
 
-it('stores per-server Discord game metadata and rating arrays in the metadata table', function () {
+it('stores per-server Discord game metadata in the metadata table and retires legacy JSONB vote routes', function () {
     [, $server] = discordSubscriptionOwner();
     $server->update(['available_channels' => [['id' => 'channel-1']]]);
     $game = Game::factory()->create([
@@ -112,10 +113,14 @@ it('stores per-server Discord game metadata and rating arrays in the metadata ta
         'is_active' => true,
     ]);
 
+    expect(Schema::hasColumn('discord_server_games', 'discord_likes'))->toBeFalse()
+        ->and(Schema::hasColumn('discord_server_games', 'discord_dislikes'))->toBeFalse();
+
     $this->getJson("/api/discord-servers/{$server->id}/games/{$game->slug}/metadata")
         ->assertOk()
         ->assertJsonPath('name', 'Metadata Game')
-        ->assertJsonPath('discord_likes', []);
+        ->assertJsonMissingPath('discord_likes')
+        ->assertJsonMissingPath('discord_dislikes');
 
     $this->postJson("/api/discord-servers/{$server->id}/games/{$game->slug}/metadata", [
         'discord_channel_id' => 'channel-1',
@@ -134,21 +139,5 @@ it('stores per-server Discord game metadata and rating arrays in the metadata ta
     $this->postJson("/api/discord-servers/{$server->id}/games/{$game->slug}/rating", [
         'user_id' => 'discord-user',
         'rating' => 'like',
-    ])->assertOk()
-        ->assertJsonPath('discord_likes.0', 'discord-user')
-        ->assertJsonPath('discord_dislikes', []);
-
-    $this->postJson("/api/discord-servers/{$server->id}/games/{$game->slug}/rating", [
-        'user_id' => 'discord-user',
-        'rating' => 'dislike',
-    ])->assertOk()
-        ->assertJsonPath('discord_likes', [])
-        ->assertJsonPath('discord_dislikes.0', 'discord-user');
-
-    $this->postJson("/api/discord-servers/{$server->id}/games/{$game->slug}/rating", [
-        'user_id' => 'discord-user',
-        'rating' => 'none',
-    ])->assertOk()
-        ->assertJsonPath('discord_likes', [])
-        ->assertJsonPath('discord_dislikes', []);
+    ])->assertNotFound();
 });

@@ -275,6 +275,14 @@ class MeilisearchService
             $games->where('is_visible', true);
         }
 
+        if (isset($filters['content_type'])) {
+            is_array($filters['content_type'])
+                ? $games->whereIn('content_type', $filters['content_type'])
+                : $games->where('content_type', $filters['content_type']);
+        } elseif (empty($filters['include_bot_content'])) {
+            $games->publicContent();
+        }
+
         foreach (['is_windows', 'is_linux', 'is_mac', 'is_android', 'is_web'] as $field) {
             if (isset($filters[$field])) {
                 $games->whereHas('latestVersion', fn (Builder $version) => $version->where($field, $filters[$field]));

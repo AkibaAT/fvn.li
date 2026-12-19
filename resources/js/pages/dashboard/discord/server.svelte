@@ -7,6 +7,7 @@
         fetchDiscordServerChannels,
         fetchDiscordServerRoles,
         fetchRuleMetadata,
+        rebuildDiscordCatalog,
         sendTestNotification as sendTestNotificationRequest,
         updateDiscordServerConfig,
         type DiscordChannel,
@@ -22,6 +23,7 @@
     import RuleBuilder from './components/RuleBuilder.svelte';
     import EmbedEditor from './components/EmbedEditor.svelte';
     import VnOverrideManager from './components/VnOverrideManager.svelte';
+    import CustomEntryManager from './components/CustomEntryManager.svelte';
     import PageHeader from '@/components/layout/PageHeader.svelte';
     import { Alert, Badge, Button, Card, Switch } from '@/components/ui';
     import type { BadgeTone } from '@/components/ui/Badge.svelte';
@@ -35,7 +37,7 @@
 
     let { server: serverId }: Props = $props();
 
-    type Tab = 'general' | 'routing' | 'ignored' | 'overrides' | 'embeds' | 'history';
+    type Tab = 'general' | 'routing' | 'ignored' | 'overrides' | 'custom' | 'embeds' | 'history';
     const activeTab = $derived.by(() => {
         const tab = new SvelteURL(page.url, 'http://localhost').searchParams.get('tab');
         return tabs.find((item) => item.id === tab)?.id ?? 'general';
@@ -60,6 +62,7 @@
     const pendingConfigSaves: Partial<ServerConfig>[] = [];
     const saving = $derived(pendingSaves > 0);
     let sendingTest = $state(false);
+    let rebuildingCatalog = $state(false);
     let ruleFieldMetadata = $state<Record<string, RuleFieldMetadata>>({});
 
     let config = $state<ServerConfig>({
@@ -73,6 +76,17 @@
         routing_rules: [],
         new_game_embed: null,
         update_embed: null,
+        subscription_mode: 'subscribed',
+        approval_channel_id: null,
+        is_update_approval_required: false,
+        is_stats_wait_required: true,
+        is_no_text_update_auto_dismissed: false,
+        update_cooldown_days: 0,
+        is_update_crosspost_enabled: false,
+        has_catalog_buttons: false,
+        edit_request_channel_id: null,
+        add_request_channel_id: null,
+        moderator_role_id: null,
     });
 
     let overrides = $state<GameOverride[]>([]);
@@ -159,8 +173,13 @@
         }
     }
 
+    const hasNotificationTarget = $derived(
+        Boolean(config.notification_channel_id) ||
+            config.routing_rules.some((rule) => rule.enabled && rule.action.type === 'route' && Boolean(rule.action.channel_id)),
+    );
+
     async function sendTestNotification() {
-        if (!server || !config.notification_channel_id) return;
+        if (!server || !hasNotificationTarget) return;
 
         sendingTest = true;
         try {
@@ -170,6 +189,23 @@
             toast.error(e instanceof Error ? e.message : 'Failed to queue test notification');
         } finally {
             sendingTest = false;
+        }
+    }
+
+    async function triggerCatalogRebuild() {
+        if (!server) return;
+        if (!window.confirm('Queue catalog posts for all routable games and custom entries on this server?')) {
+            return;
+        }
+
+        rebuildingCatalog = true;
+        try {
+            const result = await rebuildDiscordCatalog(serverId);
+            toast.success(result.message);
+        } catch (e) {
+            toast.error(e instanceof Error ? e.message : 'Failed to queue catalog rebuild');
+        } finally {
+            rebuildingCatalog = false;
         }
     }
 
@@ -204,6 +240,7 @@
             case 'failed':
                 return 'danger';
             case 'pending':
+            case 'awaiting_approval':
                 return 'warning';
             default:
                 return 'neutral';
@@ -215,6 +252,7 @@
         { id: 'routing', label: 'Routing Rules' },
         { id: 'ignored', label: 'Ignored VNs' },
         { id: 'overrides', label: 'VN Overrides' },
+        { id: 'custom', label: 'Custom Entries' },
         { id: 'embeds', label: 'Embeds' },
         { id: 'history', label: 'History' },
     ];
@@ -232,7 +270,7 @@
         {#snippet actions()}
             <button
                 onclick={sendTestNotification}
-                disabled={sendingTest || !config.notification_channel_id}
+                disabled={sendingTest || !hasNotificationTarget}
                 class="inline-flex items-center gap-2 rounded-lg border border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-700 transition-colors hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-900/30"
             >
                 {sendingTest ? 'Sending test...' : 'Send Test Notification'}
@@ -424,6 +462,222 @@
                             }}
                         />
                     </div>
+
+                    <hr class="border-gray-200 dark:border-gray-700" />
+
+                    <h3 class="text-base font-semibold text-gray-900 dark:text-white">Catalog &amp; Update Workflow</h3>
+
+                    <div>
+                        <label for="subscription-mode" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Catalog Subscription Mode
+                        </label>
+                        <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                            Choose whether this server tracks explicitly subscribed games/tags or automatically evaluates the full FVN.li catalog via
+                            routing rules
+                        </p>
+                        <select
+                            id="subscription-mode"
+                            value={config.subscription_mode}
+                            onchange={(e) => {
+                                const val = (e.target as HTMLSelectElement).value as 'subscribed' | 'all';
+                                saveConfig({ subscription_mode: val });
+                            }}
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                        >
+                            <option value="subscribed">Subscribed games &amp; tags only</option>
+                            <option value="all">Full catalog (filtered by routing rules)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-700 dark:text-gray-300">Interactive Catalog Buttons</div>
+                            <div class="text-sm text-gray-500 dark:text-gray-400">Attach 👍 / 👎 / ❌ / ✏ action buttons to catalog embeds</div>
+                        </div>
+                        <Switch
+                            checked={config.has_catalog_buttons}
+                            ariaLabel="Enable interactive catalog buttons"
+                            onchange={() => saveConfig({ has_catalog_buttons: !config.has_catalog_buttons })}
+                        />
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-700 dark:text-gray-300">Crosspost Update Announcements</div>
+                            <div class="text-sm text-gray-500 dark:text-gray-400">
+                                Automatically publish/crosspost updates sent to Discord Announcement channels
+                            </div>
+                        </div>
+                        <Switch
+                            checked={config.is_update_crosspost_enabled}
+                            ariaLabel="Crosspost update announcements"
+                            onchange={() => saveConfig({ is_update_crosspost_enabled: !config.is_update_crosspost_enabled })}
+                        />
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-700 dark:text-gray-300">Require Staff Approval for Updates</div>
+                            <div class="text-sm text-gray-500 dark:text-gray-400">
+                                Post update candidates with word-count diffs to a review channel before publishing
+                            </div>
+                        </div>
+                        <Switch
+                            checked={config.is_update_approval_required}
+                            ariaLabel="Require staff approval for updates"
+                            onchange={() => saveConfig({ is_update_approval_required: !config.is_update_approval_required })}
+                        />
+                    </div>
+
+                    {#if config.is_update_approval_required}
+                        <div class="space-y-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+                            <div>
+                                <label for="approval-channel" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    Update Review Channel
+                                </label>
+                                <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                                    Channel where staff review update candidates (e.g. #news-request)
+                                </p>
+                                {#if channels.length > 0}
+                                    <ChannelPicker
+                                        id="approval-channel"
+                                        items={channels}
+                                        value={config.approval_channel_id}
+                                        placeholder="Select a review channel..."
+                                        searchPlaceholder="Type to filter channels..."
+                                        emptyLabel="No channels found"
+                                        allowNone
+                                        noneLabel="None"
+                                        onselect={(channelId) => saveConfig({ approval_channel_id: channelId })}
+                                    />
+                                {/if}
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="font-medium text-gray-700 dark:text-gray-300">Wait for Word-Count Stats</div>
+                                    <div class="text-sm text-gray-500 dark:text-gray-400">
+                                        Hold review cards briefly (up to 60m) so text-content diffs are included
+                                    </div>
+                                </div>
+                                <Switch
+                                    checked={config.is_stats_wait_required}
+                                    ariaLabel="Wait for word-count stats"
+                                    onchange={() => saveConfig({ is_stats_wait_required: !config.is_stats_wait_required })}
+                                />
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="font-medium text-gray-700 dark:text-gray-300">Auto-Dismiss Zero-Text Updates</div>
+                                    <div class="text-sm text-gray-500 dark:text-gray-400">
+                                        Automatically dismiss builds with 0 net new words and 0 new dialogue blocks once stats complete
+                                    </div>
+                                </div>
+                                <Switch
+                                    checked={config.is_no_text_update_auto_dismissed}
+                                    ariaLabel="Auto-dismiss zero-text updates"
+                                    onchange={() => saveConfig({ is_no_text_update_auto_dismissed: !config.is_no_text_update_auto_dismissed })}
+                                />
+                            </div>
+                        </div>
+                    {/if}
+
+                    <div>
+                        <label for="update-cooldown-days" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Update Cooldown (Days)
+                        </label>
+                        <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                            Warns staff on review cards (or suppresses direct posts) when a game was announced within this many days (0 = disabled)
+                        </p>
+                        <input
+                            id="update-cooldown-days"
+                            type="number"
+                            min="0"
+                            max="365"
+                            value={config.update_cooldown_days}
+                            onchange={(e) => {
+                                const val = Math.max(0, Math.min(365, Number.parseInt((e.target as HTMLInputElement).value || '0', 10) || 0));
+                                saveConfig({ update_cooldown_days: val });
+                            }}
+                            class="w-32 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                        />
+                    </div>
+
+                    {#if channels.length > 0}
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <div>
+                                <label for="edit-request-channel" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    Edit Request Channel
+                                </label>
+                                <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">Where member ✏ edit requests are posted</p>
+                                <ChannelPicker
+                                    id="edit-request-channel"
+                                    items={channels}
+                                    value={config.edit_request_channel_id}
+                                    placeholder="Select a channel..."
+                                    searchPlaceholder="Type to filter channels..."
+                                    emptyLabel="No channels found"
+                                    allowNone
+                                    noneLabel="None"
+                                    onselect={(channelId) => saveConfig({ edit_request_channel_id: channelId })}
+                                />
+                            </div>
+
+                            <div>
+                                <label for="add-request-channel" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    VN Add Request Channel
+                                </label>
+                                <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">Where /vn_add submissions are reviewed</p>
+                                <ChannelPicker
+                                    id="add-request-channel"
+                                    items={channels}
+                                    value={config.add_request_channel_id}
+                                    placeholder="Select a channel..."
+                                    searchPlaceholder="Type to filter channels..."
+                                    emptyLabel="No channels found"
+                                    allowNone
+                                    noneLabel="None"
+                                    onselect={(channelId) => saveConfig({ add_request_channel_id: channelId })}
+                                />
+                            </div>
+                        </div>
+                    {/if}
+
+                    {#if roles.length > 0}
+                        <div>
+                            <label for="moderator-role" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                Moderator Role (Staff Buttons)
+                            </label>
+                            <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                                Role allowed to approve/dismiss updates and edit catalog items (falls back to Manage Messages / Manage Server)
+                            </p>
+                            <ChannelPicker
+                                id="moderator-role"
+                                items={roles}
+                                value={config.moderator_role_id}
+                                placeholder="Select a role..."
+                                searchPlaceholder="Type to filter roles..."
+                                emptyLabel="No roles found"
+                                prefix="@"
+                                allowNone
+                                noneLabel="Use Discord permissions only"
+                                onselect={(roleId) => saveConfig({ moderator_role_id: roleId })}
+                            />
+                        </div>
+                    {/if}
+
+                    <div class="flex items-center justify-between rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+                        <div>
+                            <div class="font-medium text-gray-700 dark:text-gray-300">Rebuild Catalog Channels</div>
+                            <div class="text-sm text-gray-500 dark:text-gray-400">
+                                Queue fresh catalog embeds for all routable games and custom entries
+                            </div>
+                        </div>
+                        <Button type="button" variant="outline" size="sm" disabled={rebuildingCatalog} onclick={triggerCatalogRebuild}>
+                            {rebuildingCatalog ? 'Queuing...' : 'Rebuild Catalog'}
+                        </Button>
+                    </div>
                 </div>
             </Card>
         {/if}
@@ -438,6 +692,10 @@
 
         {#if activeTab === 'overrides'}
             <VnOverrideManager {overrides} {serverId} {channels} onchange={handleOverridesChange} />
+        {/if}
+
+        {#if activeTab === 'custom'}
+            <CustomEntryManager {serverId} {channels} defaultAnnouncementChannelId={config.notification_channel_id} />
         {/if}
 
         {#if activeTab === 'embeds'}
@@ -494,7 +752,9 @@
                                 {#each server.notification_history as entry (entry.id)}
                                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                         <td class="px-4 py-3 text-sm text-gray-900 dark:text-white">
-                                            {entry.game?.name || `Game #${entry.game_id}`}
+                                            {entry.game?.name ||
+                                                entry.custom_entry?.name ||
+                                                (entry.game_id ? `Game #${entry.game_id}` : `Entry #${entry.custom_entry_id}`)}
                                         </td>
                                         <td class="px-4 py-3 text-sm text-gray-600 capitalize dark:text-gray-400">
                                             {entry.notification_type?.replace('_', ' ')}

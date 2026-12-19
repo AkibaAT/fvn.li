@@ -34,6 +34,7 @@ class GenerateSitemap extends Command
         );
 
         $games = Game::where('is_visible', true)
+            ->publicContent()
             ->whereNotNull('slug')
             ->select(['slug', 'updated_at'])
             ->get();

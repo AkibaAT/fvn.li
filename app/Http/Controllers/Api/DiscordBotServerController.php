@@ -8,9 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Models\DiscordNotificationHistory;
 use App\Models\DiscordServer;
 use App\Models\DiscordServerConfig;
+use App\Models\DiscordServerCustomEntry;
+use App\Models\Game;
 use App\Models\SocialAccount;
 use App\Services\Discord\DiscordCatalogMessageSyncService;
 use App\Services\Discord\DiscordRoutingService;
+use App\Services\MultiServerNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,21 +38,63 @@ class DiscordBotServerController extends Controller
                     ->when($guildIds !== null, fn ($q) => $q->whereIn('discord_server_id', $guildIds)))
                 ->where(fn ($q) => $q->where('notification_type', 'test')
                     ->orWhereHas('discordServer', fn ($q) => $q->where('is_active', true)))
-                ->with(['discordServer.config', 'game.latestVersion', 'gameVersion'])
+                ->with(['discordServer.config', 'game.latestVersion', 'gameVersion', 'customEntry'])
                 ->limit($limit)
                 ->lockForUpdate()
                 ->get();
 
             $notifications = $notifications->filter(function (DiscordNotificationHistory $notification): bool {
+                $isApprovalDelivery = $this->isPendingApprovalCard($notification);
+                $destinationChannel = $isApprovalDelivery
+                    ? (string) $notification->approval_channel_id
+                    : $notification->channel_id;
+
+                if ($notification->delivery_mode === 'delete') {
+                    $enabled = ! empty($notification->message_id)
+                        && in_array($destinationChannel, $notification->discordServer->channelIds(), true);
+                    if (! $enabled) {
+                        $notification->update(['delivery_status' => 'failed', 'batch_key' => null, 'error_message' => 'delete_target_invalid']);
+                    }
+
+                    return $enabled;
+                }
+
                 $game = $notification->game;
-                $enabled = ! $notification->game_id || ($game && $game->is_visible);
-                $enabled = $enabled && in_array($notification->channel_id, $notification->discordServer->channelIds(), true);
-                if ($enabled && $game && in_array($notification->notification_type, ['new_game', 'update'], true)) {
+                $enabled = in_array($destinationChannel, $notification->discordServer->channelIds(), true);
+
+                if ($enabled && $notification->game_id) {
+                    $enabled = $game !== null && ($game->is_visible || $game->isBotOnlyContent());
+                } elseif ($enabled && $notification->game_id === null && $notification->notification_type === 'new_game') {
+                    $entry = $notification->customEntry;
+                    $enabled = $entry !== null && $entry->channel_id === $notification->channel_id;
+                } elseif ($enabled && $notification->game_id === null && $notification->notification_type === 'update') {
+                    $enabled = $notification->customEntry !== null;
+                }
+
+                if (
+                    $enabled
+                    && $game
+                    && ! $isApprovalDelivery
+                    && in_array($notification->notification_type, ['new_game', 'update'], true)
+                ) {
                     $routing = app(DiscordRoutingService::class)->evaluateRoutes($notification->discordServer, $game, $notification->notification_type, $notification->gameVersion);
                     $enabled = ! $routing->shouldSkip && isset($routing->targetChannels[$notification->channel_id]);
                 }
+
                 if (! $enabled) {
-                    $notification->update(['delivery_status' => 'failed', 'batch_key' => null, 'error_message' => 'notification_no_longer_enabled']);
+                    $gameAvailable = ! $notification->game_id || ($game !== null && ($game->is_visible || $game->isBotOnlyContent()));
+                    if ($notification->isPendingApprovalEdit() && $gameAvailable) {
+                        $notification->update([
+                            'delivery_status' => 'awaiting_approval',
+                            'delivery_mode' => 'send',
+                            'batch_key' => null,
+                            'retry_at' => null,
+                            'attempts' => 0,
+                            'error_message' => 'approval_edit_skipped',
+                        ]);
+                    } else {
+                        $notification->update(['delivery_status' => 'failed', 'batch_key' => null, 'error_message' => 'notification_no_longer_enabled']);
+                    }
                 }
 
                 return $enabled;
@@ -63,16 +108,24 @@ class DiscordBotServerController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            $payload = $notifications->map(fn ($notification) => [
-                'id' => $notification->id,
-                'discord_server_id' => $notification->discordServer->discord_server_id,
-                'channel_id' => $notification->channel_id,
-                'payload' => $notification->payload,
-                'game_name' => $notification->game?->name,
-                'notification_type' => $notification->notification_type,
-                'delivery_mode' => $notification->delivery_mode,
-                'message_id' => $notification->message_id,
-            ]);
+            $payload = $notifications->map(function (DiscordNotificationHistory $notification): array {
+                $isApprovalDelivery = $this->isPendingApprovalCard($notification);
+
+                return [
+                    'id' => $notification->id,
+                    'discord_server_id' => $notification->discordServer->discord_server_id,
+                    'channel_id' => $isApprovalDelivery ? $notification->approval_channel_id : $notification->channel_id,
+                    'payload' => $notification->payload,
+                    'game_name' => $notification->game?->name ?? $notification->customEntry?->name,
+                    'notification_type' => $notification->notification_type,
+                    'delivery_mode' => $notification->delivery_mode,
+                    'message_id' => $isApprovalDelivery && $notification->delivery_mode === 'edit'
+                        ? $notification->approval_message_id
+                        : $notification->message_id,
+                    'is_crosspost' => ! $isApprovalDelivery && (bool) $notification->is_crosspost,
+                    'is_approval_review' => $isApprovalDelivery,
+                ];
+            });
 
             return response()->json([
                 'notifications' => $payload,
@@ -94,8 +147,25 @@ class DiscordBotServerController extends Controller
             if ($notification->delivery_status === 'sent' && ! empty($validated['message_id']) && $notification->message_id === $validated['message_id']) {
                 return response()->json(['message' => 'Already delivered']);
             }
+            if ($notification->delivery_status === 'awaiting_approval' && ! empty($validated['message_id']) && $notification->approval_message_id === $validated['message_id']) {
+                return response()->json(['message' => 'Approval card already delivered']);
+            }
             if ($notification->delivery_status !== 'processing' || $notification->batch_key !== $validated['batch_key']) {
                 return response()->json(['message' => 'Batch key mismatch', 'notification_status' => $notification->delivery_status], 409);
+            }
+
+            if ($this->isPendingApprovalCard($notification)) {
+                $notification->update([
+                    'delivery_status' => 'awaiting_approval',
+                    'delivery_mode' => 'send',
+                    'approval_message_id' => $validated['message_id'] ?? $notification->approval_message_id,
+                    'error_message' => null,
+                    'attempts' => 0,
+                    'batch_key' => null,
+                    'retry_at' => null,
+                ]);
+
+                return response()->json(['message' => 'Approval card delivered']);
             }
 
             $notification->update([
@@ -106,11 +176,90 @@ class DiscordBotServerController extends Controller
                 'retry_at' => null,
                 'message_id' => $validated['message_id'] ?? $notification->message_id,
             ]);
-            if ($notification->notification_type === 'new_game' && $notification->game_id) {
-                app(DiscordCatalogMessageSyncService::class)->trackMessage(
-                    $notification->discord_server_id, $notification->game_id, $notification->channel_id,
-                    $notification->message_id, $notification->payload_hash,
+
+            $catalogSync = app(DiscordCatalogMessageSyncService::class);
+
+            if ($notification->delivery_mode === 'delete') {
+                $catalogSync->untrackMessage(
+                    $notification->discord_server_id,
+                    $notification->game_id,
+                    $notification->custom_entry_id,
+                    $notification->channel_id,
                 );
+
+                if ($notification->game_id) {
+                    $server = DiscordServer::with('config')->find($notification->discord_server_id);
+                    $game = Game::with(['tags', 'sourceLanguage', 'latestVersion'])->find($notification->game_id);
+                    if (
+                        $server
+                        && $server->is_active
+                        && $server->bot_present
+                        && $server->config?->subscription_mode === 'all'
+                        && $game
+                        && ($game->is_visible || $game->isBotOnlyContent())
+                    ) {
+                        $routing = app(DiscordRoutingService::class)->evaluateRoutes($server, $game, 'new_game', $game->latestVersion);
+                        if (! $routing->shouldSkip && isset($routing->targetChannels[$notification->channel_id])) {
+                            app(MultiServerNotificationService::class)->queueServerNotification(
+                                $server,
+                                $game,
+                                'new_game',
+                                "New game: {$game->name}",
+                                $game->latestVersion,
+                            );
+                        }
+                    }
+                }
+            } elseif ($notification->notification_type === 'new_game' && $notification->game_id) {
+                $catalogSync->trackMessage(
+                    $notification->discord_server_id,
+                    $notification->game_id,
+                    $notification->channel_id,
+                    $notification->message_id,
+                    $notification->payload_hash,
+                );
+            } elseif ($notification->notification_type === 'new_game' && $notification->game_id === null) {
+                $entry = $notification->custom_entry_id
+                    ? DiscordServerCustomEntry::query()
+                        ->where('discord_server_id', $notification->discord_server_id)
+                        ->find($notification->custom_entry_id)
+                    : null;
+
+                if (! $entry || $entry->channel_id !== $notification->channel_id) {
+                    if (! empty($notification->message_id)) {
+                        $catalogSync->queueOrphanDelete(
+                            $notification->discord_server_id,
+                            $notification->channel_id,
+                            $notification->message_id,
+                        );
+                    }
+                } else {
+                    $catalogSync->trackCustomEntryMessage(
+                        $notification->discord_server_id,
+                        $entry->id,
+                        $notification->channel_id,
+                        $notification->message_id,
+                        $notification->payload_hash,
+                    );
+                }
+            } elseif ($notification->notification_type === 'update' && $notification->game_id) {
+                DB::table('discord_server_games')->upsert(
+                    [[
+                        'discord_server_id' => $notification->discord_server_id,
+                        'game_id' => $notification->game_id,
+                        'last_announced_at' => now(),
+                        'discord_updated_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]],
+                    ['discord_server_id', 'game_id'],
+                    ['last_announced_at', 'discord_updated_at', 'updated_at'],
+                );
+            } elseif ($notification->notification_type === 'update' && $notification->custom_entry_id) {
+                DiscordServerCustomEntry::query()
+                    ->where('discord_server_id', $notification->discord_server_id)
+                    ->whereKey($notification->custom_entry_id)
+                    ->update(['last_announced_at' => now()]);
             }
 
             return response()->json(['message' => 'Marked as delivered']);
@@ -132,6 +281,20 @@ class DiscordBotServerController extends Controller
             }
             $attempts = $notification->attempts + 1;
             $retry = ($validated['retryable'] ?? false) && $attempts < DiscordNotificationHistory::MAX_ATTEMPTS;
+
+            if (! $retry && $notification->isPendingApprovalEdit()) {
+                $notification->update([
+                    'delivery_status' => 'awaiting_approval',
+                    'delivery_mode' => 'send',
+                    'error_message' => $validated['error_message'] ?? 'Unknown error',
+                    'attempts' => 0,
+                    'retry_at' => null,
+                    'batch_key' => null,
+                ]);
+
+                return response()->json(['message' => 'Approval edit failed; review card remains awaiting approval']);
+            }
+
             $notification->update([
                 'delivery_status' => $retry ? 'pending' : 'failed',
                 'error_message' => $validated['error_message'] ?? 'Unknown error',
@@ -300,5 +463,12 @@ class DiscordBotServerController extends Controller
         }
 
         return response()->json(['message' => 'Server marked as inactive']);
+    }
+
+    private function isPendingApprovalCard(DiscordNotificationHistory $notification): bool
+    {
+        return ! empty($notification->approval_channel_id)
+            && $notification->reviewed_at === null
+            && (empty($notification->approval_message_id) || $notification->delivery_mode === 'edit');
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Jobs\RebuildDiscordCatalogJob;
 use App\Models\DiscordServer;
 use App\Models\DiscordServerConfig;
 use App\Models\DiscordServerGameOverride;
@@ -36,6 +37,8 @@ class DiscordConfigController extends Controller
 
     private const DISCORD_PERMISSION_SEND_MESSAGES = 0x800;
 
+    private const DISCORD_PERMISSION_MANAGE_MESSAGES = 0x2000;
+
     private const DISCORD_PERMISSION_EMBED_LINKS = 0x4000;
 
     private const DISCORD_PERMISSION_READ_MESSAGE_HISTORY = 0x10000;
@@ -43,6 +46,7 @@ class DiscordConfigController extends Controller
     private const DISCORD_BOT_REQUIRED_PERMISSIONS =
         self::DISCORD_PERMISSION_VIEW_CHANNEL
         | self::DISCORD_PERMISSION_SEND_MESSAGES
+        | self::DISCORD_PERMISSION_MANAGE_MESSAGES
         | self::DISCORD_PERMISSION_EMBED_LINKS
         | self::DISCORD_PERMISSION_READ_MESSAGE_HISTORY;
 
@@ -51,7 +55,8 @@ class DiscordConfigController extends Controller
         $this->authorize('view', $server);
 
         $server->load($this->getServerRelations([
-            'notificationHistory' => fn ($q) => $q->with('game:id,name,slug')->latest()->limit(50),
+            'customEntries' => fn ($q) => $q->orderBy('name'),
+            'notificationHistory' => fn ($q) => $q->with(['game:id,name,slug', 'customEntry:id,name,slug'])->latest()->limit(50),
         ]));
 
         return response()->json([
@@ -359,6 +364,17 @@ class DiscordConfigController extends Controller
             'include_thumbnail' => 'boolean',
             'include_ratings' => 'boolean',
             'ping_role_id' => 'nullable|string',
+            'subscription_mode' => 'sometimes|in:subscribed,all',
+            'approval_channel_id' => $server->channelValidationRules(),
+            'is_update_approval_required' => 'sometimes|boolean',
+            'is_stats_wait_required' => 'sometimes|boolean',
+            'is_no_text_update_auto_dismissed' => 'sometimes|boolean',
+            'update_cooldown_days' => 'sometimes|integer|min:0|max:365',
+            'is_update_crosspost_enabled' => 'sometimes|boolean',
+            'has_catalog_buttons' => 'sometimes|boolean',
+            'edit_request_channel_id' => $server->channelValidationRules(),
+            'add_request_channel_id' => $server->channelValidationRules(),
+            'moderator_role_id' => 'nullable|string',
             ...DiscordRoutingService::routingValidationRules($server),
             ...DiscordEmbedRendererService::validationRules('new_game_embed'),
             ...DiscordEmbedRendererService::validationRules('update_embed'),
@@ -447,6 +463,22 @@ class DiscordConfigController extends Controller
         return response()->json(['message' => 'Override deleted successfully']);
     }
 
+    public function rebuildCatalog(DiscordServer $server, Request $request): JsonResponse
+    {
+        $this->authorize('update', $server);
+
+        $validated = $request->validate([
+            'channel_id' => $server->channelValidationRules(),
+        ]);
+
+        RebuildDiscordCatalogJob::dispatch($server->id, $validated['channel_id'] ?? null);
+
+        return response()->json([
+            'message' => 'Catalog rebuild queued in the background.',
+            'queued' => true,
+        ], 202);
+    }
+
     public function previewEmbed(DiscordServer $server, Request $request): JsonResponse
     {
         $this->authorize('view', $server);
@@ -516,8 +548,8 @@ class DiscordConfigController extends Controller
     {
         $this->authorize('update', $server);
 
-        $config = $server->config;
-        if (! $config || ! $config->notification_channel_id) {
+        $server->loadMissing('config');
+        if (! $server->isConfigured()) {
             return response()->json(['error' => 'Server not configured'], 422);
         }
 

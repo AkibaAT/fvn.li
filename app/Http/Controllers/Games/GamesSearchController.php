@@ -173,6 +173,7 @@ class GamesSearchController extends Controller
         $query = Game::query()
             ->select(['games.*'])
             ->fromItchio()
+            ->publicContent()
             ->where('is_visible', true);
 
         if ($search = $request->get('q')) {
@@ -280,6 +281,7 @@ class GamesSearchController extends Controller
     public function randomGame(): JsonResponse
     {
         $game = Game::query()
+            ->publicContent()
             ->where('is_visible', true)
             ->whereNotNull('slug')
             ->inRandomOrder()

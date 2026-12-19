@@ -62,7 +62,7 @@ class PlatformDetectionService
     public function extractItchioId(string $url): ?string
     {
         // Match pattern: https://[creator].itch.io/[game-name]
-        if (preg_match('/https?:\/\/([^.]+)\.itch\.io\/([^\/\?#]+)/', $url, $matches)) {
+        if (preg_match('/https?:\/\/([^.]+)\.itch\.io\/([^\/\?#]+)/i', $url, $matches)) {
             $creator = $matches[1];
             $game = $matches[2];
 

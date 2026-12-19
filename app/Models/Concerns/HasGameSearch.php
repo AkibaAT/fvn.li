@@ -125,8 +125,8 @@ trait HasGameSearch
 
     public function shouldBeSearchable(): bool
     {
-        // Only index visible games with names
-        return $this->is_visible && ! empty(trim($this->name));
+        // Only index visible public visual novels with names
+        return $this->is_visible && $this->isPublicContent() && ! empty(trim($this->name));
     }
 
     /**

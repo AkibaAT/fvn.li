@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace App\Services\Discord;
 
+use App\Models\DiscordNotificationHistory;
 use App\Models\DiscordServer;
+use App\Models\DiscordServerCustomEntry;
+use App\Models\DiscordServerGameVote;
 use App\Models\Game;
 use App\Models\GameVersion;
+use Carbon\Carbon;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class DiscordEmbedRendererService
@@ -75,7 +80,186 @@ class DiscordEmbedRendererService
             $payload['content'] = $this->renderText('{game.name}: {game.url}', $game, $type, $version, $server);
         }
 
+        if ($type === 'new_game' && $config?->has_catalog_buttons) {
+            $payload['components'] = $this->buildCatalogButtons('game', $game->id);
+        }
+
         return $payload;
+    }
+
+    public function renderCustomEntryPayload(
+        DiscordServer $server,
+        DiscordServerCustomEntry $entry,
+        string $type = 'new_game',
+        ?array $template = null,
+    ): array {
+        $config = $server->config;
+        $template ??= $type === 'new_game' ? $config?->new_game_embed : $config?->update_embed;
+        if ($template === []) {
+            $template = null;
+        }
+
+        $variables = $this->buildCustomEntryVariables($entry, $type, $server);
+        $template ??= $this->getDefaultCustomEntryEmbed();
+        $embed = $this->cleanEmbed($this->substituteRecursive($template, $variables));
+
+        $payload = ['embeds' => [$embed]];
+        if ($type === 'new_game' && $config?->has_catalog_buttons) {
+            $payload['components'] = $this->buildCatalogButtons('custom', $entry->id);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Build the staff review card for an update candidate.
+     *
+     * @param  array{status: string, word_diff: ?int, block_diff: ?int, language: ?string, reason: ?string}  $telemetry
+     * @param  array<string, mixed>  $previewPayload
+     * @return array<string, mixed>
+     */
+    public function renderUpdateApprovalPayload(
+        DiscordServer $server,
+        Game $game,
+        GameVersion $version,
+        DiscordNotificationHistory $notification,
+        array $telemetry,
+        ?int $daysSinceLastAnnouncement,
+        array $previewPayload,
+    ): array {
+        $textSummary = match ($telemetry['status']) {
+            'available' => sprintf(
+                '%s%s words (%s%s dialogue blocks) [%s]',
+                ($telemetry['word_diff'] ?? 0) > 0 ? '+' : '',
+                number_format((int) ($telemetry['word_diff'] ?? 0)),
+                ($telemetry['block_diff'] ?? 0) > 0 ? '+' : '',
+                number_format((int) ($telemetry['block_diff'] ?? 0)),
+                strtoupper((string) ($telemetry['language'] ?? 'eng')),
+            ),
+            'no_baseline' => 'Stats extracted (first tracked version, no previous baseline)',
+            'pending' => 'Stats still extracting (check devlog or wait)',
+            default => 'Stats unavailable (' . ($telemetry['reason'] ?? 'unsupported engine / Steam / disabled') . ', check devlog)',
+        };
+
+        $warnings = [];
+        if ($telemetry['status'] === 'available' && ($telemetry['word_diff'] ?? 0) <= 0 && ($telemetry['block_diff'] ?? 0) <= 0) {
+            $warnings[] = '⚠️ No net new text content detected (likely UX/visual/bugfix update)';
+        }
+
+        $cooldownDays = (int) ($server->config?->update_cooldown_days ?? 0);
+        if ($cooldownDays > 0 && $daysSinceLastAnnouncement !== null && $daysSinceLastAnnouncement < $cooldownDays) {
+            $warnings[] = "⚠️ Last announced {$daysSinceLastAnnouncement} day(s) ago (under {$cooldownDays}-day cooldown)";
+        }
+
+        $reviewFields = [
+            ['name' => 'Version', 'value' => $version->version ?: 'Unknown', 'inline' => true],
+            ['name' => 'Text Content Diff', 'value' => $textSummary, 'inline' => true],
+            ['name' => 'Store / Devlog', 'value' => $version->devlog ? "[Read devlog]({$version->devlog})" : ($game->getPrimaryUrl() ?: route('games.show', $game->slug)), 'inline' => true],
+        ];
+
+        $reviewEmbed = $this->cleanEmbed([
+            'title' => "Update Candidate: {$game->effective_name}",
+            'url' => route('games.show', $game->slug),
+            'description' => $warnings !== [] ? implode("\n", $warnings) : 'New version detected. Review whether this update adds new text content before publishing.',
+            'color' => $warnings !== [] ? 15105570 : 5793266,
+            'fields' => $reviewFields,
+            'footer' => ['text' => "Notification #{$notification->id} • Target channel: #{$notification->channel_id}"],
+            'timestamp' => $version->published_at?->toIso8601String() ?? now()->toIso8601String(),
+        ]);
+
+        $embeds = [$reviewEmbed];
+        if (! empty($previewPayload['embeds'][0]) && is_array($previewPayload['embeds'][0])) {
+            $embeds[] = $previewPayload['embeds'][0];
+        }
+
+        return [
+            'content' => $version->devlog ?: ($game->getPrimaryUrl() ?? route('games.show', $game->slug)),
+            'embeds' => $embeds,
+            'components' => $this->buildApprovalButtons($notification->id),
+        ];
+    }
+
+    /**
+     * Compute text diff telemetry against the previous version.
+     *
+     * @return array{status: string, word_diff: ?int, block_diff: ?int, language: ?string, reason: ?string}
+     */
+    public function computeVersionTextTelemetry(Game $game, GameVersion $version): array
+    {
+        if ($game->is_stats_extraction_disabled) {
+            return ['status' => 'unavailable', 'word_diff' => null, 'block_diff' => null, 'language' => null, 'reason' => 'stats extraction disabled'];
+        }
+
+        if ($version->stats_skipped) {
+            return ['status' => 'unavailable', 'word_diff' => null, 'block_diff' => null, 'language' => null, 'reason' => 'unsupported engine or platform'];
+        }
+
+        $preferredLang = $game->source_language_id ?: 'eng';
+        $currentStats = $version->languageStats()->where('iso_code', $preferredLang)->first()
+            ?? ($preferredLang !== 'eng' ? $version->languageStats()->where('iso_code', 'eng')->first() : null);
+
+        if (! $currentStats) {
+            if ($version->stats_completed_at === null && $version->stats_error === null) {
+                return ['status' => 'pending', 'word_diff' => null, 'block_diff' => null, 'language' => null, 'reason' => null];
+            }
+
+            return ['status' => 'unavailable', 'word_diff' => null, 'block_diff' => null, 'language' => null, 'reason' => $version->stats_error ?: 'no language stats extracted'];
+        }
+
+        $langCode = $currentStats->iso_code;
+        $publishedAt = $version->published_at;
+        $previous = $game->gameVersions()
+            ->where('id', '!=', $version->id)
+            ->when($publishedAt !== null, fn ($query) => $query->where(fn ($q) => $q->where('published_at', '<', $publishedAt)
+                ->orWhere(fn ($q2) => $q2->where('published_at', $publishedAt)->where('id', '<', $version->id))))
+            ->when($publishedAt === null, fn ($query) => $query->where('id', '<', $version->id))
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $previousStats = $previous?->languageStats()->where('iso_code', $langCode)->first();
+        if (! $previousStats) {
+            return ['status' => 'no_baseline', 'word_diff' => null, 'block_diff' => null, 'language' => $langCode, 'reason' => null];
+        }
+
+        return [
+            'status' => 'available',
+            'word_diff' => (int) $currentStats->words - (int) $previousStats->words,
+            'block_diff' => (int) $currentStats->blocks - (int) $previousStats->blocks,
+            'language' => $langCode,
+            'reason' => null,
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function buildCatalogButtons(string $targetType, int $targetId): array
+    {
+        return [[
+            'type' => 1,
+            'components' => [
+                ['type' => 2, 'style' => 2, 'custom_id' => "vn_vote:like:{$targetType}:{$targetId}", 'emoji' => ['name' => '👍']],
+                ['type' => 2, 'style' => 2, 'custom_id' => "vn_vote:dislike:{$targetType}:{$targetId}", 'emoji' => ['name' => '👎']],
+                ['type' => 2, 'style' => 2, 'custom_id' => "vn_vote:clear:{$targetType}:{$targetId}", 'emoji' => ['name' => '❌']],
+                ['type' => 2, 'style' => 2, 'custom_id' => "vn_edit:{$targetType}:{$targetId}", 'emoji' => ['name' => '✏']],
+            ],
+        ]];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function buildApprovalButtons(int $notificationId): array
+    {
+        return [[
+            'type' => 1,
+            'components' => [
+                ['type' => 2, 'style' => 3, 'custom_id' => "news_approve:{$notificationId}", 'label' => 'Approve & Publish'],
+                ['type' => 2, 'style' => 1, 'custom_id' => "news_edit:{$notificationId}", 'label' => 'Edit & Publish'],
+                ['type' => 2, 'style' => 4, 'custom_id' => "news_dismiss:{$notificationId}", 'label' => 'Dismiss'],
+            ],
+        ]];
     }
 
     public function renderEmbed(
@@ -172,11 +356,52 @@ class DiscordEmbedRendererService
         }
 
         $wordCount = $game->english_word_count ? number_format($game->english_word_count) : '';
+        $primaryUrl = $game->getPrimaryUrl() ?? '';
+
+        $serverMeta = $server
+            ? DB::table('discord_server_games')
+                ->where('discord_server_id', $server->id)
+                ->where('game_id', $game->id)
+                ->first()
+            : null;
+
+        $likesCount = 0;
+        $dislikesCount = 0;
+        if ($server) {
+            $voteCounts = DiscordServerGameVote::query()
+                ->where('discord_server_id', $server->id)
+                ->where('game_id', $game->id)
+                ->selectRaw('vote, COUNT(*) as total')
+                ->groupBy('vote')
+                ->pluck('total', 'vote');
+            $likesCount = (int) ($voteCounts[DiscordServerGameVote::LIKE] ?? 0);
+            $dislikesCount = (int) ($voteCounts[DiscordServerGameVote::DISLIKE] ?? 0);
+        }
+
+        $abbreviations = $this->decodeJsonList($serverMeta?->abbreviations);
+        $discordTags = $this->decodeJsonList($serverMeta?->discord_tags);
+        $disableFvnLiLink = (bool) ($serverMeta?->is_fvn_li_link_disabled ?? false);
+        $lastAnnouncedAt = $serverMeta?->last_announced_at ? Carbon::parse($serverMeta->last_announced_at) : null;
+
+        $catalogRow = $server
+            ? DB::table('discord_catalog_messages')
+                ->where('discord_server_id', $server->id)
+                ->where('game_id', $game->id)
+                ->whereNotNull('discord_message_id')
+                ->first()
+            : null;
+        $catalogMessageUrl = ($server && $catalogRow?->discord_channel_id && $catalogRow?->discord_message_id)
+            ? "https://discord.com/channels/{$server->discord_server_id}/{$catalogRow->discord_channel_id}/{$catalogRow->discord_message_id}"
+            : '';
+
+        $androidSupport = (bool) ($game->latestVersion?->is_android ?? $game->is_android ?? false);
 
         $variables = [
             '{game.name}' => $game->effective_name ?? $game->name,
             '{game.slug}' => $game->slug,
             '{game.url}' => $gameUrl,
+            '{game.primary_url}' => $primaryUrl ?: $gameUrl,
+            '{game.fvn_li_link_markdown}' => (! $disableFvnLiLink && $game->isPublicContent()) ? "[View on FVN.li]({$gameUrl})" : '',
             '{game.description}' => $game->effective_description ?? $game->description ?? '',
             '{game.status}' => $game->status ?? '',
             '{game.thumbnail}' => $thumbnail ?? '',
@@ -192,6 +417,14 @@ class DiscordEmbedRendererService
             '{game.price}' => $price,
             '{game.word_count}' => $wordCount,
             '{game.language}' => $game->sourceLanguage ? $game->sourceLanguage->ref_name : '',
+            '{game.has_android_support}' => $androidSupport ? 'Yes' : 'No',
+            '{game.discord_likes}' => (string) $likesCount,
+            '{game.discord_dislikes}' => (string) $dislikesCount,
+            '{game.abbreviations}' => implode(' | ', $abbreviations),
+            '{game.discord_tags}' => implode(' | ', $discordTags),
+            '{game.last_announced_at_iso}' => $lastAnnouncedAt?->toIso8601String() ?? ($gameVersion?->published_at?->toIso8601String() ?? ''),
+            '{game.last_announced_at_discord}' => $lastAnnouncedAt ? '<t:' . $lastAnnouncedAt->timestamp . ':f>' : '',
+            '{game.catalog_message_url}' => $catalogMessageUrl,
             '{notification.type}' => $notificationType === 'new_game' ? 'New Game' : 'Update',
             '{server.name}' => $server?->discord_server_name ?? '',
         ];
@@ -205,6 +438,7 @@ class DiscordEmbedRendererService
                 ->orderByDesc('published_at')->orderByDesc('id')->first();
             $previousStats = $previous?->languageStats()->where('iso_code', 'eng')->first();
             $wordDiff = $engStats && $previousStats ? $engStats->words - $previousStats->words : null;
+            $blockDiff = $engStats && $previousStats ? $engStats->blocks - $previousStats->blocks : null;
 
             $variables['{version.name}'] = $gameVersion->version ?? '';
             $variables['{version.published_at}'] = $publishedAt?->format('F j, Y') ?? '';
@@ -212,7 +446,9 @@ class DiscordEmbedRendererService
             $variables['{version.published_at_iso}'] = $publishedAt?->toIso8601String() ?? '';
             $variables['{version.devlog_url}'] = $gameVersion->devlog ?? '';
             $variables['{version.devlog_markdown}'] = $gameVersion->devlog ? '[Read devlog](' . $gameVersion->devlog . ')' : '';
+            $variables['{version.devlog_title}'] = $gameVersion->version ? "Version {$gameVersion->version}" : 'New Update';
             $variables['{version.word_count_diff}'] = $wordDiff === null ? '' : ($wordDiff > 0 ? '+' : '') . number_format($wordDiff);
+            $variables['{version.block_count_diff}'] = $blockDiff === null ? '' : ($blockDiff > 0 ? '+' : '') . number_format($blockDiff);
         } else {
             $variables['{version.name}'] = '';
             $variables['{version.published_at}'] = '';
@@ -220,10 +456,118 @@ class DiscordEmbedRendererService
             $variables['{version.published_at_iso}'] = '';
             $variables['{version.devlog_url}'] = '';
             $variables['{version.devlog_markdown}'] = '';
+            $variables['{version.devlog_title}'] = '';
             $variables['{version.word_count_diff}'] = '';
+            $variables['{version.block_count_diff}'] = '';
         }
 
         return $variables;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getDefaultCustomEntryEmbed(): array
+    {
+        return [
+            'title' => '{game.name}',
+            'url' => '{game.primary_url}',
+            'description' => '{game.description}',
+            'color' => 7506394,
+            'fields' => [
+                ['name' => 'Current Ratings', 'value' => '👍 {game.discord_likes} - 👎 {game.discord_dislikes}', 'inline' => true],
+                ['name' => 'Project Status', 'value' => '{game.status}', 'inline' => true],
+                ['name' => 'Android Support', 'value' => '{game.has_android_support}', 'inline' => true],
+                ['name' => 'Identifiers', 'value' => '{game.abbreviations}', 'inline' => false],
+                ['name' => 'Tags', 'value' => '{game.discord_tags}', 'inline' => false],
+            ],
+            'image' => ['url' => '{game.thumbnail}'],
+            'footer' => ['text' => "Author: {game.developer}\nUse 👍/👎 to rate or ❌ to clear your rating."],
+            'timestamp' => '{game.last_announced_at_iso}',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function buildCustomEntryVariables(
+        DiscordServerCustomEntry $entry,
+        string $notificationType,
+        DiscordServer $server,
+    ): array {
+        $voteCounts = DiscordServerGameVote::query()
+            ->where('discord_server_id', $server->id)
+            ->where('custom_entry_id', $entry->id)
+            ->selectRaw('vote, COUNT(*) as total')
+            ->groupBy('vote')
+            ->pluck('total', 'vote');
+
+        $likesCount = (int) ($voteCounts[DiscordServerGameVote::LIKE] ?? 0);
+        $dislikesCount = (int) ($voteCounts[DiscordServerGameVote::DISLIKE] ?? 0);
+        $catalogMessageUrl = ($entry->channel_id && $entry->discord_message_id)
+            ? "https://discord.com/channels/{$server->discord_server_id}/{$entry->channel_id}/{$entry->discord_message_id}"
+            : '';
+
+        return [
+            '{game.name}' => $entry->name,
+            '{game.slug}' => $entry->slug,
+            '{game.url}' => $entry->url,
+            '{game.primary_url}' => $entry->url,
+            '{game.fvn_li_link_markdown}' => '',
+            '{game.description}' => $entry->description ?? '',
+            '{game.status}' => $entry->status ?? '',
+            '{game.thumbnail}' => $entry->thumbnail_url ?? '',
+            '{game.screenshot}' => '',
+            '{game.rating}' => '',
+            '{game.rating_count}' => '',
+            '{game.developer}' => $entry->author_name ?? '',
+            '{game.engine}' => '',
+            '{game.platform}' => 'other',
+            '{game.platforms}' => 'Other',
+            '{game.tags}' => implode(', ', $entry->discord_tags ?? []),
+            '{game.nsfw_label}' => '',
+            '{game.price}' => '',
+            '{game.word_count}' => '',
+            '{game.language}' => '',
+            '{game.has_android_support}' => $entry->has_android_support ? 'Yes' : 'No',
+            '{game.discord_likes}' => (string) $likesCount,
+            '{game.discord_dislikes}' => (string) $dislikesCount,
+            '{game.abbreviations}' => implode(' | ', $entry->abbreviations ?? []),
+            '{game.discord_tags}' => implode(' | ', $entry->discord_tags ?? []),
+            '{game.last_announced_at_iso}' => $entry->last_announced_at?->toIso8601String() ?? '',
+            '{game.last_announced_at_discord}' => $entry->last_announced_at ? '<t:' . $entry->last_announced_at->timestamp . ':f>' : '',
+            '{game.catalog_message_url}' => $catalogMessageUrl,
+            '{notification.type}' => $notificationType === 'new_game' ? 'New Game' : 'Update',
+            '{server.name}' => $server->discord_server_name ?? '',
+            '{version.name}' => '',
+            '{version.published_at}' => '',
+            '{version.published_at_discord}' => '',
+            '{version.published_at_iso}' => '',
+            '{version.devlog_url}' => '',
+            '{version.devlog_markdown}' => '',
+            '{version.devlog_title}' => '',
+            '{version.word_count_diff}' => '',
+            '{version.block_count_diff}' => '',
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function decodeJsonList(mixed $value): array
+    {
+        if (is_array($value)) {
+            return array_values(array_filter(array_map('strval', $value), fn (string $v): bool => $v !== ''));
+        }
+
+        if (is_string($value) && $value !== '') {
+            $decoded = json_decode($value, true);
+            if (is_array($decoded)) {
+                return array_values(array_filter(array_map('strval', $decoded), fn (string $v): bool => $v !== ''));
+            }
+        }
+
+        return [];
     }
 
     private function substituteRecursive(array $data, array $variables): array

@@ -26,10 +26,11 @@ class HomeController extends Controller
         // Cache stats indefinitely - cleared by observers when data changes
         $stats = Cache::rememberForever('home.stats', function () {
             return [
-                'totalGames' => Game::where('is_visible', true)->count(),
+                'totalGames' => Game::where('is_visible', true)->publicContent()->count(),
                 'totalRatings' => DB::table('ratings')
                     ->join('games', 'ratings.game_id', '=', 'games.id')
                     ->where('games.is_visible', true)
+                    ->where('games.content_type', 'visual_novel')
                     ->where('ratings.is_visible', true)
                     ->count(),
                 'totalUsers' => DB::table('users')->count(),

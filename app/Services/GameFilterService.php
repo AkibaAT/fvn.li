@@ -27,6 +27,7 @@ class GameFilterService
                 ->pluck('game_id');
 
             $games = Game::whereIn('id', $gameIds)
+                ->publicContent()
                 ->select([
                     'status',
                     'game_engine',
@@ -75,6 +76,7 @@ class GameFilterService
                             ->from('games')
                             ->whereColumn('games.source_language_id', 'iso_639_3_languages.id')
                             ->where('games.is_visible', true)
+                            ->where('games.content_type', 'visual_novel')
                             ->limit(1);
                     })
                     ->orderBy('ref_name')
@@ -107,7 +109,8 @@ class GameFilterService
                         ->from('game_game_jam')
                         ->join('games', function ($join) {
                             $join->on('games.id', '=', 'game_game_jam.game_id')
-                                ->where('is_visible', true);
+                                ->where('games.is_visible', true)
+                                ->where('games.content_type', 'visual_novel');
                         })
                         ->whereColumn('game_game_jam.game_jam_id', 'game_jams.id')
                         ->limit(1);

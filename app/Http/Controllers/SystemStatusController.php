@@ -25,11 +25,12 @@ class SystemStatusController extends Controller
 
         // Cache game stats until end of day
         $gameStats = Cache::remember('system_status.game_stats.' . ($isAdmin ? 'admin' : 'public'), now()->endOfDay(), function () use ($isAdmin) {
-            $visible = Game::where('is_visible', true)->count();
+            $visible = Game::where('is_visible', true)->publicContent()->count();
             $stats = [
                 'total' => $isAdmin ? Game::count() : $visible,
                 'visible' => $visible,
                 'latest_update' => Game::where('is_visible', true)
+                    ->publicContent()
                     ->orderBy('updated_at', 'desc')
                     ->value('updated_at'),
             ];
@@ -44,6 +45,7 @@ class SystemStatusController extends Controller
         $releaseYearStats = Cache::remember('system_status.release_year_stats', now()->endOfDay(), function () {
             $yearDistribution = Game::query()
                 ->where('is_visible', true)
+                ->publicContent()
                 ->whereNotNull('initially_published_at')
                 ->selectRaw('EXTRACT(YEAR FROM initially_published_at)::integer as year, COUNT(*) as count')
                 ->groupBy('year')

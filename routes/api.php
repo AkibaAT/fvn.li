@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\DiscordBotAdditionRequestController;
+use App\Http\Controllers\Api\DiscordBotCatalogController;
+use App\Http\Controllers\Api\DiscordBotCatalogItemController;
 use App\Http\Controllers\Api\DiscordBotController;
 use App\Http\Controllers\Api\DiscordBotServerController;
+use App\Http\Controllers\Api\DiscordBotUpdateReviewController;
+use App\Http\Controllers\Api\DiscordBotVoteController;
 use App\Http\Controllers\Api\DiscordNotificationHistoryController;
 use App\Http\Controllers\Api\DiscordNotificationsController;
 use App\Http\Controllers\Api\DiscordServerController;
@@ -83,7 +88,6 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('discord-servers')->group(f
     // Game metadata management (per-server)
     Route::get('{server}/games/{game}/metadata', [DiscordSubscriptionController::class, 'getGameMetadata']);
     Route::post('{server}/games/{game}/metadata', [DiscordSubscriptionController::class, 'updateGameMetadata']);
-    Route::post('{server}/games/{game}/rating', [DiscordSubscriptionController::class, 'updateGameRating']);
 
     // Tag subscriptions
     Route::post('{server}/subscribe-tag', [DiscordSubscriptionController::class, 'subscribeTag']);
@@ -99,7 +103,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('discord-servers')->group(f
     Route::delete('{server}/notifications/clear', [DiscordNotificationHistoryController::class, 'clear']);
 });
 
-// Bot-facing server notification delivery
+// Bot-facing server notification delivery & interactive catalog endpoints
 Route::middleware(['auth:sanctum', 'sanctum.token:discord-bot'])->prefix('bot/servers')->group(function () {
     Route::get('pending-notifications', [DiscordBotServerController::class, 'pendingNotifications']);
     Route::post('notifications/{notification}/delivered', [DiscordBotServerController::class, 'markDelivered']);
@@ -108,6 +112,23 @@ Route::middleware(['auth:sanctum', 'sanctum.token:discord-bot'])->prefix('bot/se
     Route::post('reconcile-guilds', [DiscordBotServerController::class, 'reconcileGuilds']);
     Route::post('bot-joined', [DiscordBotServerController::class, 'botJoined']);
     Route::post('{server}/bot-left', [DiscordBotServerController::class, 'botLeft']);
+
+    Route::get('{discordServerId}/config', [DiscordBotCatalogController::class, 'getServerConfig']);
+    Route::post('{discordServerId}/search', [DiscordBotCatalogController::class, 'search']);
+    Route::get('{discordServerId}/random', [DiscordBotCatalogController::class, 'random']);
+    Route::post('{discordServerId}/catalog/{targetType}/{targetId}/vote', [DiscordBotVoteController::class, 'vote'])
+        ->whereNumber('targetId');
+    Route::get('{discordServerId}/catalog/{targetType}/{targetId}', [DiscordBotCatalogItemController::class, 'showCatalogItem'])
+        ->whereNumber('targetId');
+    Route::patch('{discordServerId}/catalog/{targetType}/{targetId}', [DiscordBotCatalogItemController::class, 'updateCatalogItem'])
+        ->whereNumber('targetId');
+    Route::get('{discordServerId}/users/{discordUserId}/votes', [DiscordBotVoteController::class, 'userVotes']);
+    Route::post('{discordServerId}/notifications/{notification}/approve', [DiscordBotUpdateReviewController::class, 'approveNotification']);
+    Route::post('{discordServerId}/notifications/{notification}/dismiss', [DiscordBotUpdateReviewController::class, 'dismissNotification']);
+    Route::post('{discordServerId}/addition-requests', [DiscordBotAdditionRequestController::class, 'submitAdditionRequest']);
+    Route::post('{discordServerId}/addition-requests/{additionRequest}/deny', [DiscordBotAdditionRequestController::class, 'denyAdditionRequest']);
+    Route::get('{discordServerId}/denied-urls/check', [DiscordBotAdditionRequestController::class, 'checkDeniedUrl']);
+    Route::post('{discordServerId}/catalog/rebuild', [DiscordBotCatalogController::class, 'rebuildCatalog']);
 });
 
 // Discord application webhook events (signature-verified, not token-authenticated)

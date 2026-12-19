@@ -91,6 +91,21 @@ class DiscordServer extends Model
         return $this->hasMany(DiscordServerGameOverride::class);
     }
 
+    public function customEntries(): HasMany
+    {
+        return $this->hasMany(DiscordServerCustomEntry::class);
+    }
+
+    public function gameVotes(): HasMany
+    {
+        return $this->hasMany(DiscordServerGameVote::class);
+    }
+
+    public function deniedUrls(): HasMany
+    {
+        return $this->hasMany(DiscordServerDeniedUrl::class);
+    }
+
     public function notificationHistory(): HasMany
     {
         return $this->hasMany(DiscordNotificationHistory::class);
@@ -112,9 +127,33 @@ class DiscordServer extends Model
             ->keyBy('delivery_status');
     }
 
+    public function resolveNotificationChannelId(): ?string
+    {
+        $config = $this->config;
+        if (! $config) {
+            return null;
+        }
+
+        if (! empty($config->notification_channel_id)) {
+            return (string) $config->notification_channel_id;
+        }
+
+        $knownChannels = $this->channelIds();
+
+        $routeRule = collect($config->routing_rules ?? [])
+            ->filter(fn (mixed $rule): bool => is_array($rule)
+                && ($rule['enabled'] ?? false) === true
+                && ($rule['action']['type'] ?? null) === 'route'
+                && ! empty($rule['action']['channel_id']))
+            ->sortBy(fn (array $rule): int => (int) ($rule['priority'] ?? 100))
+            ->first(fn (array $rule): bool => $knownChannels === [] || in_array((string) $rule['action']['channel_id'], $knownChannels, true));
+
+        return is_array($routeRule) ? (string) $routeRule['action']['channel_id'] : null;
+    }
+
     public function isConfigured(): bool
     {
-        return $this->config && $this->config->notification_channel_id !== null;
+        return $this->resolveNotificationChannelId() !== null;
     }
 
     public function getSubscriptionCount(): int

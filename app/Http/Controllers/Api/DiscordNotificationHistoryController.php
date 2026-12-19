@@ -115,7 +115,8 @@ class DiscordNotificationHistoryController extends Controller
     {
         $this->authorize('update', $server);
 
-        if (! $server->isConfigured()) {
+        $channelId = $server->resolveNotificationChannelId();
+        if ($channelId === null) {
             return response()->json([
                 'message' => 'Server is not configured with a notification channel',
             ], 400);
@@ -125,7 +126,7 @@ class DiscordNotificationHistoryController extends Controller
             'discord_server_id' => $server->id,
             'game_id' => null,
             'notification_type' => 'manual',
-            'channel_id' => $server->config->notification_channel_id,
+            'channel_id' => $channelId,
             'delivery_status' => 'pending',
             'payload' => [
                 'embeds' => [[

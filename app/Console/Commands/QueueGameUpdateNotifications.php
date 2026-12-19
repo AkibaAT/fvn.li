@@ -63,7 +63,6 @@ class QueueGameUpdateNotifications extends Command
                 $query->where('published_at', '>=', $latestDate)
                     ->where('is_latest', true);
             })
-                ->where('is_paid', false)
                 ->where('is_visible', true)
                 ->exists();
 
@@ -86,9 +85,8 @@ class QueueGameUpdateNotifications extends Command
                 $query->where('published_at', '>=', $latestDate)
                     ->where('is_latest', true);
             })
-                ->where('is_paid', false) // Only include free games
                 ->where('is_visible', true)
-                ->with(['latestVersion'])
+                ->with(['latestVersion', 'tags', 'sourceLanguage'])
                 ->orderBy('id')
                 ->limit($limit)
                 ->get();
@@ -107,14 +105,6 @@ class QueueGameUpdateNotifications extends Command
                     continue;
                 }
 
-                DiscordChannelAnnouncement::insertOrIgnore([
-                    'game_id' => $game->id,
-                    'game_version_id' => $game->latestVersion->id,
-                    'status' => 'pending',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
                 try {
                     $this->multiServerNotificationService->queueGameUpdate($game, $game->latestVersion);
                 } catch (Exception $exception) {
@@ -124,6 +114,18 @@ class QueueGameUpdateNotifications extends Command
                         'exception' => $exception,
                     ]);
                 }
+
+                if ($game->is_paid) {
+                    continue;
+                }
+
+                DiscordChannelAnnouncement::insertOrIgnore([
+                    'game_id' => $game->id,
+                    'game_version_id' => $game->latestVersion->id,
+                    'status' => 'pending',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
                 $usersToNotify = $this->getUsersToNotify($game->id, $game->latestVersion->id);
 

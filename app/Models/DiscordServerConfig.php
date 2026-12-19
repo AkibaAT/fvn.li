@@ -24,6 +24,17 @@ class DiscordServerConfig extends Model
         'routing_rules',
         'new_game_embed',
         'update_embed',
+        'subscription_mode',
+        'approval_channel_id',
+        'is_update_approval_required',
+        'is_stats_wait_required',
+        'is_no_text_update_auto_dismissed',
+        'update_cooldown_days',
+        'is_update_crosspost_enabled',
+        'has_catalog_buttons',
+        'edit_request_channel_id',
+        'add_request_channel_id',
+        'moderator_role_id',
     ];
 
     protected $casts = [
@@ -33,6 +44,12 @@ class DiscordServerConfig extends Model
         'routing_rules' => 'array',
         'new_game_embed' => 'array',
         'update_embed' => 'array',
+        'is_update_approval_required' => 'boolean',
+        'is_stats_wait_required' => 'boolean',
+        'is_no_text_update_auto_dismissed' => 'boolean',
+        'update_cooldown_days' => 'integer',
+        'is_update_crosspost_enabled' => 'boolean',
+        'has_catalog_buttons' => 'boolean',
     ];
 
     public function server(): BelongsTo

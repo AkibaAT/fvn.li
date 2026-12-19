@@ -102,8 +102,6 @@ class Game extends Model
         // Discord integration fields
         'discord_channel_id',
         'discord_message_id',
-        'discord_likes',
-        'discord_dislikes',
         'abbreviations',
         'discord_tags',
         'content_type',
@@ -156,8 +154,6 @@ class Game extends Model
         'steam_genres' => 'array',
         'steam_user_tags' => 'array',
         // Discord integration casts
-        'discord_likes' => 'array',
-        'discord_dislikes' => 'array',
         'abbreviations' => 'array',
         'discord_tags' => 'array',
         'discord_updated_at' => 'datetime',

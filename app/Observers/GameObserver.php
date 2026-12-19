@@ -9,6 +9,7 @@ use App\Services\Discord\DiscordCatalogMessageSyncService;
 use App\Services\GameFilterService;
 use App\Services\GameStatsService;
 use App\Services\HomePageCacheService;
+use App\Services\MultiServerNotificationService;
 use App\Services\RatingStatsCacheService;
 use App\Services\VnListCacheService;
 use Illuminate\Support\Facades\Cache;
@@ -39,18 +40,28 @@ class GameObserver
         $game->processPendingTags();
 
         // Defer indexing until after the transaction commits to ensure all relationships are saved
-        if ($game->is_visible && ! empty(trim($game->name))) {
+        if ($game->shouldBeSearchable()) {
             $gameId = $game->id;
             $gameName = $game->name;
 
             dispatch(function () use ($gameId, $gameName) {
                 $game = Game::with(['tags', 'gameJams', 'gameVersions'])->find($gameId);
-                if ($game) {
+                if ($game && $game->shouldBeSearchable()) {
                     $game->searchable();
                     Log::info('Added newly created visible game to search index', [
                         'game_id' => $gameId,
                         'game_name' => $gameName,
                     ]);
+                }
+            })->afterCommit();
+        }
+
+        if ($game->is_visible) {
+            $gameId = $game->id;
+            dispatch(function () use ($gameId): void {
+                $fresh = Game::find($gameId);
+                if ($fresh?->is_visible) {
+                    app(MultiServerNotificationService::class)->queueNewGame($fresh);
                 }
             })->afterCommit();
         }
@@ -77,7 +88,7 @@ class GameObserver
                 ]);
             }
 
-            if ($isVisible && ! empty(trim($game->name))) {
+            if ($game->shouldBeSearchable()) {
                 // Game is now visible - add to search index
                 Log::debug('Adding game to search index', ['game_id' => $game->id]);
 
@@ -87,7 +98,7 @@ class GameObserver
 
                 dispatch(function () use ($gameId, $gameName) {
                     $game = Game::with(['tags', 'gameJams', 'gameVersions'])->find($gameId);
-                    if ($game) {
+                    if ($game && $game->shouldBeSearchable()) {
                         $game->searchable();
                         Log::info('Added game to search index', [
                             'game_id' => $gameId,
@@ -105,7 +116,7 @@ class GameObserver
                 dispatch(function () use ($gameId, $gameName) {
                     $game = Game::find($gameId);
 
-                    if (! $game || $game->is_visible) {
+                    if (! $game || $game->shouldBeSearchable()) {
                         return;
                     }
 
@@ -117,9 +128,41 @@ class GameObserver
                 })->afterCommit();
             }
 
+            if ($isVisible && ! $wasVisible) {
+                $gameId = $game->id;
+                dispatch(function () use ($gameId): void {
+                    $fresh = Game::find($gameId);
+                    if ($fresh?->is_visible) {
+                        app(MultiServerNotificationService::class)->queueNewGame($fresh);
+                    }
+                })->afterCommit();
+            }
+
             HomePageCacheService::clearAll();
             RatingStatsCacheService::clear();
             $this->bumpRecommendationCacheVersion();
+        }
+
+        if ($game->wasChanged('content_type') && ! $game->wasChanged('is_visible')) {
+            $gameId = $game->id;
+
+            if ($game->shouldBeSearchable()) {
+                dispatch(function () use ($gameId) {
+                    $game = Game::with(['tags', 'gameJams', 'gameVersions'])->find($gameId);
+                    if ($game && $game->shouldBeSearchable()) {
+                        $game->searchable();
+                    }
+                })->afterCommit();
+            } else {
+                dispatch(function () use ($gameId) {
+                    $game = Game::find($gameId);
+                    if ($game && ! $game->shouldBeSearchable()) {
+                        $game->unsearchable();
+                    }
+                })->afterCommit();
+            }
+
+            HomePageCacheService::clearAll();
         }
 
         if ($game->isDirty(['status', 'game_engine', 'is_visible', 'content_type'])) {
@@ -145,12 +188,12 @@ class GameObserver
                 $this->clearExtractedStats($game);
             }
 
-            if ($game->is_visible && ! empty(trim($game->name))) {
+            if ($game->shouldBeSearchable()) {
                 $gameId = $game->id;
 
                 dispatch(function () use ($gameId) {
                     $game = Game::with(['tags', 'gameJams', 'gameVersions'])->find($gameId);
-                    if ($game && $game->is_visible) {
+                    if ($game && $game->shouldBeSearchable()) {
                         $game->searchable();
                         Log::info('Re-indexed game after stats extraction setting changed', [
                             'game_id' => $gameId,
@@ -169,14 +212,14 @@ class GameObserver
         $game->processPendingTags();
 
         // If we processed any pending associations and the game is visible, re-index it
-        if (($hadPendingGameJams || $hadPendingTags) && $game->is_visible) {
+        if (($hadPendingGameJams || $hadPendingTags) && $game->shouldBeSearchable()) {
             Log::debug('Re-indexing game due to updated associations', ['game_id' => $game->id]);
             $this->bumpRecommendationCacheVersion();
             $gameId = $game->id;
 
             dispatch(function () use ($gameId) {
                 $game = Game::with(['tags', 'gameJams', 'gameVersions'])->find($gameId);
-                if ($game && $game->is_visible) {
+                if ($game && $game->shouldBeSearchable()) {
                     $game->searchable();
                     Log::info('Re-indexed game after updating associations', [
                         'game_id' => $gameId,

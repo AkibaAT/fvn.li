@@ -23,6 +23,7 @@ class DiscordNotificationHistory extends Model
     protected $fillable = [
         'discord_server_id',
         'game_id',
+        'custom_entry_id',
         'game_version_id',
         'notification_type',
         'message_id',
@@ -36,6 +37,11 @@ class DiscordNotificationHistory extends Model
         'payload_hash',
         'attempts',
         'retry_at',
+        'is_crosspost',
+        'approval_channel_id',
+        'approval_message_id',
+        'reviewed_by_discord_id',
+        'reviewed_at',
     ];
 
     protected $casts = [
@@ -43,6 +49,8 @@ class DiscordNotificationHistory extends Model
         'payload' => 'array',
         'attempts' => 'integer',
         'retry_at' => 'datetime',
+        'is_crosspost' => 'boolean',
+        'reviewed_at' => 'datetime',
     ];
 
     public function discordServer(): BelongsTo
@@ -53,6 +61,11 @@ class DiscordNotificationHistory extends Model
     public function game(): BelongsTo
     {
         return $this->belongsTo(Game::class);
+    }
+
+    public function customEntry(): BelongsTo
+    {
+        return $this->belongsTo(DiscordServerCustomEntry::class, 'custom_entry_id');
     }
 
     public function gameVersion(): BelongsTo
@@ -114,8 +127,26 @@ class DiscordNotificationHistory extends Model
         ]);
     }
 
+    public function isPendingApprovalEdit(): bool
+    {
+        return $this->reviewed_at === null
+            && ! empty($this->approval_channel_id)
+            && ! empty($this->approval_message_id)
+            && $this->delivery_mode === 'edit';
+    }
+
+    public function isAwaitingApproval(): bool
+    {
+        if ($this->delivery_status === 'awaiting_approval') {
+            return true;
+        }
+
+        return $this->isPendingApprovalEdit()
+            && in_array($this->delivery_status, ['pending', 'processing'], true);
+    }
+
     public function prunable(): Builder
     {
-        return static::query()->whereIn('delivery_status', ['sent', 'failed'])->where('updated_at', '<=', now()->subDays(90));
+        return static::query()->whereIn('delivery_status', ['sent', 'failed', 'dismissed'])->where('updated_at', '<=', now()->subDays(90));
     }
 }

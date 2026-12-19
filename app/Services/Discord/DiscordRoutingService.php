@@ -9,6 +9,7 @@ use App\Models\DiscordServerGameOverride;
 use App\Models\Game;
 use App\Models\GameVersion;
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class DiscordRoutingService
@@ -59,7 +60,12 @@ class DiscordRoutingService
     ): RoutingResult {
         $result = new RoutingResult;
 
-        if (! $game->is_visible) {
+        $serverMeta = DB::table('discord_server_games')
+            ->where('discord_server_id', $server->id)
+            ->where('game_id', $game->id)
+            ->first();
+
+        if (! $game->is_visible && ! ($game->isBotOnlyContent() && $serverMeta !== null)) {
             $result->shouldSkip = true;
 
             return $result;
@@ -87,7 +93,7 @@ class DiscordRoutingService
             ->values();
 
         foreach ($sortedRules as $rule) {
-            if ($this->ruleMatches($rule, $game, $notificationType, $gameVersion)) {
+            if ($this->ruleMatches($rule, $game, $notificationType, $gameVersion, $serverMeta)) {
                 $action = $rule['action'] ?? [];
 
                 if (($action['type'] ?? '') === 'ignore') {
@@ -115,6 +121,10 @@ class DiscordRoutingService
                 $embedOverride = $override->new_game_embed;
             } elseif ($notificationType === 'update' && $override->update_embed) {
                 $embedOverride = $override->update_embed;
+            }
+
+            if ($notificationType === 'new_game') {
+                $result->targetChannels = [];
             }
 
             $result->addChannel($override->channel_id, $embedOverride);
@@ -167,7 +177,7 @@ class DiscordRoutingService
         return true;
     }
 
-    private function ruleMatches(array $rule, Game $game, string $notificationType, ?GameVersion $gameVersion): bool
+    private function ruleMatches(array $rule, Game $game, string $notificationType, ?GameVersion $gameVersion, ?object $serverMeta = null): bool
     {
         $conditions = $rule['conditions'] ?? [];
 
@@ -176,7 +186,7 @@ class DiscordRoutingService
         }
 
         foreach ($conditions as $condition) {
-            if (! $this->conditionMatches($condition, $game, $notificationType, $gameVersion)) {
+            if (! $this->conditionMatches($condition, $game, $notificationType, $gameVersion, $serverMeta)) {
                 return false;
             }
         }
@@ -184,13 +194,13 @@ class DiscordRoutingService
         return true;
     }
 
-    private function conditionMatches(array $condition, Game $game, string $notificationType, ?GameVersion $gameVersion): bool
+    private function conditionMatches(array $condition, Game $game, string $notificationType, ?GameVersion $gameVersion, ?object $serverMeta = null): bool
     {
         $field = $condition['field'] ?? '';
         $operator = $condition['operator'] ?? 'equals';
         $value = $condition['value'] ?? null;
 
-        $gameValue = $this->resolveFieldValue($field, $game, $notificationType, $gameVersion);
+        $gameValue = $this->resolveFieldValue($field, $game, $notificationType, $gameVersion, $serverMeta);
 
         if ($gameValue === null) {
             return in_array($operator, ['not_equals', 'not_in', 'not_contains'], true);
@@ -214,13 +224,13 @@ class DiscordRoutingService
         };
     }
 
-    private function resolveFieldValue(string $field, Game $game, string $notificationType, ?GameVersion $gameVersion): mixed
+    private function resolveFieldValue(string $field, Game $game, string $notificationType, ?GameVersion $gameVersion, ?object $serverMeta = null): mixed
     {
         return match ($field) {
             'notification_type' => $notificationType,
             'status' => $game->status,
             'source_language' => $game->source_language_id,
-            'tags' => $game->tags->pluck('name')->map(fn ($t) => mb_strtolower($t))->values()->all(),
+            'tags' => $this->resolveMergedTags($game, $serverMeta),
             'content_type' => $game->content_type,
             'platform' => $game->platform,
             'is_nsfw' => $game->is_nsfw,
@@ -228,5 +238,25 @@ class DiscordRoutingService
             'developer' => $game->developer,
             default => null,
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveMergedTags(Game $game, ?object $serverMeta): array
+    {
+        $tags = $game->tags->pluck('name')->map(fn ($t) => mb_strtolower((string) $t))->values()->all();
+
+        $serverTagsRaw = $serverMeta?->discord_tags ?? null;
+        $serverTags = is_string($serverTagsRaw) ? json_decode($serverTagsRaw, true) : (is_array($serverTagsRaw) ? $serverTagsRaw : []);
+        if (is_array($serverTags)) {
+            foreach ($serverTags as $tag) {
+                if (is_string($tag) && trim($tag) !== '') {
+                    $tags[] = mb_strtolower(trim($tag));
+                }
+            }
+        }
+
+        return array_values(array_unique($tags));
     }
 }

@@ -42,13 +42,49 @@ export interface GameOverride {
 
 interface NotificationHistoryEntry {
     id: number;
-    game_id: number;
+    game_id: number | null;
+    custom_entry_id?: number | null;
     notification_type: string;
     channel_id: string;
     delivery_status: string;
     error_message: string | null;
     sent_at: string;
-    game?: { id: number; name: string; slug: string };
+    game?: { id: number; name: string; slug: string } | null;
+    custom_entry?: { id: number; name: string; slug: string } | null;
+}
+
+export interface CustomEntry {
+    id: number;
+    slug: string;
+    name: string;
+    url: string;
+    description: string | null;
+    author_name: string | null;
+    thumbnail_url: string | null;
+    status: string;
+    has_android_support: boolean;
+    content_type: 'visual_novel' | 'adjacent' | 'other';
+    channel_id: string | null;
+    discord_message_id: string | null;
+    abbreviations: string[];
+    discord_tags: string[];
+    likes?: number;
+    dislikes?: number;
+    last_announced_at: string | null;
+}
+
+export interface CustomEntryInput {
+    name: string;
+    url: string;
+    description?: string | null;
+    author_name?: string | null;
+    thumbnail_url?: string | null;
+    status?: string;
+    has_android_support?: boolean;
+    content_type?: 'visual_novel' | 'adjacent' | 'other';
+    channel_id?: string | null;
+    abbreviations?: string[];
+    discord_tags?: string[];
 }
 
 export interface ServerConfig {
@@ -64,6 +100,17 @@ export interface ServerConfig {
     routing_rules: RoutingRule[];
     new_game_embed: Record<string, unknown> | null;
     update_embed: Record<string, unknown> | null;
+    subscription_mode: 'subscribed' | 'all';
+    approval_channel_id: string | null;
+    is_update_approval_required: boolean;
+    is_stats_wait_required: boolean;
+    is_no_text_update_auto_dismissed: boolean;
+    update_cooldown_days: number;
+    is_update_crosspost_enabled: boolean;
+    has_catalog_buttons: boolean;
+    edit_request_channel_id: string | null;
+    add_request_channel_id: string | null;
+    moderator_role_id: string | null;
 }
 
 export interface RoutingRule {
@@ -102,6 +149,7 @@ export interface DiscordServer {
     channels_synced_at: string | null;
     config: ServerConfig | null;
     game_overrides: GameOverride[];
+    custom_entries?: CustomEntry[];
     notification_history: NotificationHistoryEntry[];
 }
 
@@ -217,4 +265,52 @@ export async function updateGameOverride(
 
 export async function deleteGameOverride(serverId: number, overrideId: number): Promise<void> {
     await http.delete(route('browser-api.discord.servers.overrides.delete', { server: serverId, override: overrideId }));
+}
+
+export async function fetchCustomEntries(serverId: number): Promise<CustomEntry[]> {
+    const { data } = await http.get<{ custom_entries: CustomEntry[] }>(route('browser-api.discord.servers.custom-entries', { server: serverId }));
+    return data.custom_entries;
+}
+
+export async function createCustomEntry(serverId: number, payload: CustomEntryInput): Promise<CustomEntry> {
+    const { data } = await http.post<{ entry: CustomEntry }>(
+        route('browser-api.discord.servers.custom-entries.store', { server: serverId }),
+        payload,
+    );
+    return data.entry;
+}
+
+export async function updateCustomEntry(serverId: number, entryId: number, payload: Partial<CustomEntryInput>): Promise<CustomEntry> {
+    const { data } = await http.put<{ entry: CustomEntry }>(
+        route('browser-api.discord.servers.custom-entries.update', { server: serverId, entry: entryId }),
+        payload,
+    );
+    return data.entry;
+}
+
+export async function deleteCustomEntry(serverId: number, entryId: number): Promise<void> {
+    await http.delete(route('browser-api.discord.servers.custom-entries.delete', { server: serverId, entry: entryId }));
+}
+
+export async function announceCustomEntry(
+    serverId: number,
+    entryId: number,
+    payload: { channel_id: string; title?: string; description?: string },
+): Promise<string> {
+    const { data } = await http.post<{ message: string }>(
+        route('browser-api.discord.servers.custom-entries.announce', { server: serverId, entry: entryId }),
+        payload,
+    );
+    return data.message;
+}
+
+export async function rebuildDiscordCatalog(
+    serverId: number,
+    channelId?: string | null,
+): Promise<{ message: string; queued?: boolean; games_queued?: number; custom_entries_queued?: number }> {
+    const { data } = await http.post<{ message: string; queued?: boolean; games_queued?: number; custom_entries_queued?: number }>(
+        route('browser-api.discord.servers.rebuild-catalog', { server: serverId }),
+        channelId ? { channel_id: channelId } : {},
+    );
+    return data;
 }

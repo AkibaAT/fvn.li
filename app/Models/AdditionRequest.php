@@ -35,6 +35,7 @@ class AdditionRequest extends Model
         'status',
         'rejection_reason',
         'game_id',
+        'discord_server_id',
         'reviewed_at',
         'reviewed_by',
         'discord_notified_at',
@@ -157,6 +158,11 @@ class AdditionRequest extends Model
     public function game(): BelongsTo
     {
         return $this->belongsTo(Game::class);
+    }
+
+    public function discordServer(): BelongsTo
+    {
+        return $this->belongsTo(DiscordServer::class);
     }
 
     public function reviewer(): BelongsTo

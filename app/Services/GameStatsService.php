@@ -11,6 +11,7 @@ use App\Models\VersionCharacterStats;
 use App\Models\VersionLanguageStats;
 use App\Models\VersionSupportedLanguage;
 use App\Services\Concerns\ReportsProgress;
+use App\Services\Discord\DiscordUpdateReviewService;
 use App\Support\Stats\ArrayStatsPayload;
 use App\Support\Stats\StatsPayload;
 use Illuminate\Support\Collection;
@@ -180,6 +181,15 @@ class GameStatsService
         } catch (Throwable $exception) {
             $version->refresh();
             throw $exception;
+        }
+
+        try {
+            app(DiscordUpdateReviewService::class)->refreshCardsForVersion($version);
+        } catch (Throwable $exception) {
+            Log::warning('Failed to refresh pending Discord update review cards after stats completion', [
+                'game_version_id' => $version->id,
+                'error' => $exception->getMessage(),
+            ]);
         }
     }
 

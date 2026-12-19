@@ -10,7 +10,9 @@ use App\Models\Game;
 use App\Models\GameVersion;
 use App\Services\Discord\DiscordEmbedRendererService;
 use App\Services\Discord\DiscordRoutingService;
+use App\Services\Discord\DiscordUpdateReviewService;
 use Exception;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -19,18 +21,38 @@ use Illuminate\Support\Facades\Log;
 class MultiServerNotificationService
 {
     /**
-     * Queue game update notifications for all subscribed servers.
+     * Queue game update notifications for all subscribed and all-catalog servers.
      */
     public function queueGameUpdate(Game $game, GameVersion $version): void
     {
-        $servers = $game->discordServers()
+        $directServers = $game->discordServers()
             ->where('discord_servers.is_active', true)
             ->where('discord_servers.bot_present', true)
             ->wherePivot('is_active', true)
+            ->with('config')
             ->get();
+
+        $allModeServers = DiscordServer::query()
+            ->where('is_active', true)
+            ->where('bot_present', true)
+            ->whereHas('config', fn ($query) => $query->where('subscription_mode', 'all'))
+            ->with('config')
+            ->get();
+
+        $servers = $directServers->merge($allModeServers)->unique('id')->values();
 
         foreach ($servers as $server) {
             try {
+                if ($this->wasAnnouncedAsNewGame($server, $game, $version)) {
+                    Log::info('Skipping update notification for initial version already announced as new game', [
+                        'server_id' => $server->id,
+                        'game_id' => $game->id,
+                        'game_version_id' => $version->id,
+                    ]);
+
+                    continue;
+                }
+
                 $this->queueServerNotification(
                     $server,
                     $game,
@@ -53,6 +75,39 @@ class MultiServerNotificationService
             'game_id' => $game->id,
             'servers_count' => $servers->count(),
         ]);
+    }
+
+    /**
+     * Queue new-game catalog notifications for all-mode servers.
+     */
+    public function queueNewGame(Game $game): void
+    {
+        $game->loadMissing(['tags', 'sourceLanguage', 'latestVersion']);
+
+        $servers = DiscordServer::query()
+            ->where('is_active', true)
+            ->where('bot_present', true)
+            ->whereHas('config', fn ($query) => $query->where('subscription_mode', 'all'))
+            ->with('config')
+            ->get();
+
+        foreach ($servers as $server) {
+            try {
+                $this->queueServerNotification(
+                    $server,
+                    $game,
+                    'new_game',
+                    "New game: {$game->name}",
+                    $game->latestVersion,
+                );
+            } catch (Exception $exception) {
+                Log::error('Error queuing new game notification for server', [
+                    'game_id' => $game->id,
+                    'server_id' => $server->id,
+                    'exception' => $exception,
+                ]);
+            }
+        }
     }
 
     /**
@@ -84,18 +139,120 @@ class MultiServerNotificationService
         }
 
         $renderer = app(DiscordEmbedRendererService::class);
+        $daysSinceLastAnnouncement = $type === 'update'
+            ? app(DiscordUpdateReviewService::class)->daysSinceLastAnnouncement($server, $game)
+            : null;
+
         foreach ($targetChannels as $target) {
+            $channelId = $target['channel_id'];
+
+            if ($type === 'new_game') {
+                $alreadyTracked = DB::table('discord_catalog_messages')
+                    ->where('discord_server_id', $server->id)
+                    ->where('game_id', $game->id)
+                    ->where('discord_channel_id', $channelId)
+                    ->whereNotNull('discord_message_id')
+                    ->exists();
+                if ($alreadyTracked) {
+                    DiscordNotificationHistory::query()
+                        ->where('discord_server_id', $server->id)
+                        ->where('game_id', $game->id)
+                        ->where('channel_id', $channelId)
+                        ->where('notification_type', 'new_game')
+                        ->where('delivery_mode', 'delete')
+                        ->where('delivery_status', 'pending')
+                        ->update([
+                            'delivery_status' => 'failed',
+                            'batch_key' => null,
+                            'retry_at' => null,
+                            'error_message' => 'game_reshown',
+                        ]);
+
+                    continue;
+                }
+            }
+
             $payload = $renderer->renderPayload($server, $game, $type, $gameVersion, $target['embed_override'] ?? null);
+            $payloadHash = hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+            if (
+                $type === 'update'
+                && $gameVersion !== null
+                && $config?->is_update_approval_required
+                && ! empty($config->approval_channel_id)
+                && in_array($config->approval_channel_id, $server->channelIds(), true)
+            ) {
+                app(DiscordUpdateReviewService::class)->queueCard(
+                    $server,
+                    $game,
+                    $gameVersion,
+                    $channelId,
+                    $payload,
+                    $payloadHash,
+                    $daysSinceLastAnnouncement,
+                );
+
+                continue;
+            }
+
+            if (
+                $type === 'update'
+                && ($config?->update_cooldown_days ?? 0) > 0
+                && $daysSinceLastAnnouncement !== null
+                && $daysSinceLastAnnouncement < $config->update_cooldown_days
+            ) {
+                Log::info('Skipping direct update notification due to cooldown', [
+                    'server_id' => $server->id,
+                    'game_id' => $game->id,
+                    'days_since_last' => $daysSinceLastAnnouncement,
+                    'cooldown_days' => $config->update_cooldown_days,
+                ]);
+
+                continue;
+            }
+
+            if ($type === 'new_game') {
+                $inFlightSend = DiscordNotificationHistory::query()
+                    ->where('discord_server_id', $server->id)
+                    ->where('game_id', $game->id)
+                    ->where('notification_type', 'new_game')
+                    ->where('channel_id', $channelId)
+                    ->where('delivery_mode', 'send')
+                    ->whereIn('delivery_status', ['pending', 'processing'])
+                    ->exists();
+
+                if ($inFlightSend) {
+                    continue;
+                }
+
+                DiscordNotificationHistory::create([
+                    'discord_server_id' => $server->id,
+                    'game_id' => $game->id,
+                    'game_version_id' => $gameVersion?->id,
+                    'notification_type' => 'new_game',
+                    'channel_id' => $channelId,
+                    'delivery_mode' => 'send',
+                    'delivery_status' => 'pending',
+                    'is_crosspost' => false,
+                    'payload' => $payload,
+                    'payload_hash' => $payloadHash,
+                ]);
+
+                continue;
+            }
 
             DiscordNotificationHistory::firstOrCreate([
                 'discord_server_id' => $server->id,
                 'game_id' => $game->id,
                 'game_version_id' => $gameVersion?->id,
                 'notification_type' => $type,
-                'channel_id' => $target['channel_id'],
+                'channel_id' => $channelId,
             ], [
+                'delivery_mode' => 'send',
                 'delivery_status' => 'pending',
+                'is_crosspost' => $type === 'update' && (bool) ($config?->is_update_crosspost_enabled ?? false),
                 'payload' => $payload,
+                'payload_hash' => $payloadHash,
             ]);
         }
 
@@ -122,6 +279,7 @@ class MultiServerNotificationService
                 $query->whereIn('tag_name', $gameTags)
                     ->where('is_subscribed', true);
             })
+                ->whereDoesntHave('config', fn ($query) => $query->where('subscription_mode', 'all'))
                 ->where('is_active', true)->where('bot_present', true)
                 ->get();
 
@@ -217,7 +375,7 @@ class MultiServerNotificationService
                 'game_id' => $game->id,
                 'notification_type' => 'manual',
                 'message_id' => $messageId,
-                'channel_id' => $server->config->notification_channel_id ?? 'unknown',
+                'channel_id' => $server->resolveNotificationChannelId() ?? 'unknown',
                 'delivery_status' => 'sent',
                 'sent_at' => now(),
             ]);
@@ -234,5 +392,30 @@ class MultiServerNotificationService
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    private function wasAnnouncedAsNewGame(DiscordServer $server, Game $game, GameVersion $version): bool
+    {
+        $hasPriorVersion = $game->gameVersions()
+            ->where('id', '!=', $version->id)
+            ->when(
+                $version->published_at !== null,
+                fn ($query) => $query->where(fn ($q) => $q->where('published_at', '<', $version->published_at)
+                    ->orWhere(fn ($q2) => $q2->where('published_at', $version->published_at)->where('id', '<', $version->id))),
+                fn ($query) => $query->where('id', '<', $version->id),
+            )
+            ->exists();
+
+        if ($hasPriorVersion) {
+            return false;
+        }
+
+        return DiscordNotificationHistory::query()
+            ->where('discord_server_id', $server->id)
+            ->where('game_id', $game->id)
+            ->where('notification_type', 'new_game')
+            ->whereIn('delivery_status', ['pending', 'processing', 'sent'])
+            ->where(fn ($query) => $query->where('game_version_id', $version->id)->orWhereNull('game_version_id'))
+            ->exists();
     }
 }

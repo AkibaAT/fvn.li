@@ -27,6 +27,7 @@ class GameFactory extends Factory
             'is_nsfw' => fake()->boolean(20),
             'description' => fake()->paragraph(),
             'platform' => 'itch_io', // Default platform for tests
+            'content_type' => 'visual_novel',
             'url' => [
                 'itch_io' => fake()->url(),
             ],

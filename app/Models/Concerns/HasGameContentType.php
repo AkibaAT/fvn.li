@@ -33,7 +33,7 @@ trait HasGameContentType
 
     public function isVisualNovel(): bool
     {
-        return $this->content_type === 'visual_novel';
+        return ($this->content_type ?? 'visual_novel') === 'visual_novel';
     }
 
     public function isAdjacentGame(): bool
@@ -48,7 +48,7 @@ trait HasGameContentType
 
     public function isPublicContent(): bool
     {
-        return $this->content_type === 'visual_novel';
+        return ($this->content_type ?? 'visual_novel') === 'visual_novel';
     }
 
     public function isBotOnlyContent(): bool
