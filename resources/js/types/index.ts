@@ -53,6 +53,9 @@ export interface Game {
     game_engine?: string;
     platform?: string; // 'itch_io' | 'steam' | 'other'
     primary_url?: string | null;
+    store_platforms?: string[];
+    store_links?: Array<{ platform: 'itch_io' | 'steam' | 'other'; url: string }>;
+    best_price_platform?: string | null;
     effective_name?: string;
     created_at: string;
     updated_at: string;

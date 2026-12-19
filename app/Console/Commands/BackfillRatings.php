@@ -256,8 +256,11 @@ class BackfillRatings extends Command
             ]);
             $game->setUrlForPlatform('itch_io', $gameUrl);
             $game->save();
-        } elseif ($game->name !== $gameName || $game->getUrlForPlatform('itch_io') !== $gameUrl) {
+        } elseif ($game->isItchioGame() && ($game->name !== $gameName || $game->getUrlForPlatform('itch_io') !== $gameUrl)) {
             $game->name = $gameName;
+            $game->setUrlForPlatform('itch_io', $gameUrl);
+            $game->save();
+        } elseif (! $game->isItchioGame() && ! $game->hasUrlForPlatform('itch_io') && $gameUrl !== '') {
             $game->setUrlForPlatform('itch_io', $gameUrl);
             $game->save();
         }

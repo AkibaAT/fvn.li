@@ -86,7 +86,7 @@ class RefreshSteamGames extends Command
         $this->info('Sleep time between games: ' . $sleepTime . ' seconds');
 
         $query = Game::query()
-            ->fromSteam()
+            ->hasSteam()
             ->where('is_visible', true);
 
         $this->applyGameSelectionFilters($query);
@@ -127,18 +127,34 @@ class RefreshSteamGames extends Command
 
                 // Refresh game data if requested
                 if ($this->option('update-data')) {
-                    $this->info('Refreshing game data from Steam...');
+                    if ($game->isSteamGame()) {
+                        $this->info('Refreshing game data from Steam...');
 
-                    try {
-                        $steamDataService->loadFullDetails($game);
-                        $game->save();
-                        $this->info('  Game data updated successfully');
-                    } catch (Exception $e) {
-                        $this->error("  × Error updating game data: {$e->getMessage()}");
-                        Log::error("Steam game data refresh failed for {$game->name}", [
-                            'exception' => $e,
-                            'game_id' => $game->id,
-                        ]);
+                        try {
+                            $steamDataService->loadFullDetails($game);
+                            $game->save();
+                            $this->info('  Game data updated successfully');
+                        } catch (Exception $e) {
+                            $this->error("  × Error updating game data: {$e->getMessage()}");
+                            Log::error("Steam game data refresh failed for {$game->name}", [
+                                'exception' => $e,
+                                'game_id' => $game->id,
+                            ]);
+                        }
+                    } elseif ($game->steam_app_id) {
+                        $this->info('Refreshing Steam pricing only (non-Steam primary platform)...');
+
+                        try {
+                            $steamDataService->refreshPricingOnly($game);
+                            $game->save();
+                            $this->info('  Steam pricing updated successfully');
+                        } catch (Exception $e) {
+                            $this->error("  × Error updating Steam pricing: {$e->getMessage()}");
+                            Log::error("Steam pricing refresh failed for {$game->name}", [
+                                'exception' => $e,
+                                'game_id' => $game->id,
+                            ]);
+                        }
                     }
 
                     if ($sleepTime > 0) {
@@ -149,26 +165,30 @@ class RefreshSteamGames extends Command
 
                 // Sync reviews if requested
                 if ($this->option('update-reviews')) {
-                    $this->info('Syncing all reviews from Steam...');
+                    if (! $game->steam_app_id) {
+                        $this->warn('  Skipping Steam reviews (missing steam_app_id)');
+                    } else {
+                        $this->info('Syncing all reviews from Steam...');
 
-                    try {
-                        $stats = $steamReviewService->syncAllReviews($game);
+                        try {
+                            $stats = $steamReviewService->syncAllReviews($game);
 
-                        $steamReviewService->updateGameRatingStats($game);
+                            $steamReviewService->updateGameRatingStats($game);
 
-                        $this->info('  Reviews synced successfully');
-                        $this->info("    Fetched: {$stats['fetched']}, Imported: {$stats['imported']}, Updated: {$stats['updated']}, Deleted: {$stats['deleted']}, Skipped: {$stats['skipped']}, Errors: {$stats['errors']}");
-                    } catch (Exception $e) {
-                        $this->error("  × Error syncing reviews: {$e->getMessage()}");
-                        Log::error("Steam review sync failed for {$game->name}", [
-                            'exception' => $e,
-                            'game_id' => $game->id,
-                        ]);
-                    }
+                            $this->info('  Reviews synced successfully');
+                            $this->info("    Fetched: {$stats['fetched']}, Imported: {$stats['imported']}, Updated: {$stats['updated']}, Deleted: {$stats['deleted']}, Skipped: {$stats['skipped']}, Errors: {$stats['errors']}");
+                        } catch (Exception $e) {
+                            $this->error("  × Error syncing reviews: {$e->getMessage()}");
+                            Log::error("Steam review sync failed for {$game->name}", [
+                                'exception' => $e,
+                                'game_id' => $game->id,
+                            ]);
+                        }
 
-                    if ($sleepTime > 0) {
-                        $this->info("  Waiting {$sleepTime} seconds for rate limiting...");
-                        sleep($sleepTime);
+                        if ($sleepTime > 0) {
+                            $this->info("  Waiting {$sleepTime} seconds for rate limiting...");
+                            sleep($sleepTime);
+                        }
                     }
                 }
 

@@ -189,6 +189,28 @@ class UpdateWatchlist extends Command
 
         try {
             $game = Game::firstOrNew(['itch_id' => $gameId]);
+
+            // When this itch_id is linked as a secondary storefront on a non-itch.io primary game
+            // (e.g. a Steam game), only update itch.io URL, itch.io pricing (best-price resolution),
+            // and optional blurb tags — never overwrite the primary platform's metadata or versions.
+            if ($game->exists && ! $game->isItchioGame()) {
+                if (! $game->hasUrlForPlatform('itch_io') && ! empty($gameData['url'])) {
+                    $game->setUrlForPlatform('itch_io', $gameData['url']);
+                }
+
+                $this->applyItchioCollectionPricing($game, $gameData, $isPaid);
+
+                if (! empty($blurbTags)) {
+                    $game->custom_tags = $this->mergeCustomTags($game->custom_tags, $blurbTags);
+                }
+
+                $game->save();
+                $game->processPendingTags();
+                DB::commit();
+
+                return;
+            }
+
             $shouldRefreshVersion = false;
             $isNew = ! $game->exists;
             $wasInvisible = $game->exists && ! $game->is_visible;
@@ -211,7 +233,6 @@ class UpdateWatchlist extends Command
                     $game->name = $gameData['title'];
                     $game->description = $gameData['short_text'] ?? null;
                     $game->thumb_url = $gameData['cover_url'] ?? null;
-                    $game->is_paid = $isPaid;
                     $game->updated_at = now();
                 }
 
@@ -220,23 +241,7 @@ class UpdateWatchlist extends Command
                     $game->updated_at = now();
                 }
 
-                if ($isPaid && isset($gameData['min_price'])) {
-                    $priceInDollars = $gameData['min_price'] / 100;
-                    $game->min_price = $priceInDollars;
-
-                    $game->is_on_sale = isset($gameData['sale']) && ! empty($gameData['sale']) &&
-                        isset($gameData['sale']['rate']) && $gameData['sale']['rate'] > 0;
-                    $game->sale_discount_percent = $game->is_on_sale ? (int) $gameData['sale']['rate'] : null;
-
-                    $game->priceSetFromApi = true;
-
-                    $saleInfo = '';
-                    if ($game->is_on_sale) {
-                        $saleInfo = ' (on sale: ' . $game->sale_discount_percent . '% off)';
-                    }
-
-                    $this->info('  - Updated price from collection: $' . number_format($priceInDollars, 2) . $saleInfo);
-                }
+                $this->applyItchioCollectionPricing($game, $gameData, $isPaid);
             } else {
                 $game->fill([
                     'initially_published_at' => $gameData['published_at'] ?? null,
@@ -252,23 +257,7 @@ class UpdateWatchlist extends Command
 
                 $game->setUrlForPlatform('itch_io', $gameData['url']);
 
-                if ($isPaid && isset($gameData['min_price'])) {
-                    $priceInDollars = $gameData['min_price'] / 100;
-                    $game->min_price = $priceInDollars;
-
-                    $game->is_on_sale = isset($gameData['sale']) && ! empty($gameData['sale']) &&
-                        isset($gameData['sale']['rate']) && $gameData['sale']['rate'] > 0;
-                    $game->sale_discount_percent = $game->is_on_sale ? (int) $gameData['sale']['rate'] : null;
-
-                    $game->priceSetFromApi = true;
-
-                    $saleInfo = '';
-                    if ($game->is_on_sale) {
-                        $saleInfo = ' (on sale: ' . $game->sale_discount_percent . '% off)';
-                    }
-
-                    $this->info('  - Set price from collection: $' . number_format($priceInDollars, 2) . $saleInfo);
-                }
+                $this->applyItchioCollectionPricing($game, $gameData, $isPaid);
 
                 $shouldRefreshVersion = true;
             }
@@ -307,7 +296,9 @@ class UpdateWatchlist extends Command
                 }
             }
 
-            $game->is_paid = $isPaid;
+            if (count($game->platform_pricing ?? []) <= 1) {
+                $game->is_paid = $isPaid;
+            }
 
             // This is necessary because loadFullDetails() -> refreshVersion() needs the game ID
             // to create GameVersion records
@@ -332,7 +323,9 @@ class UpdateWatchlist extends Command
                 $this->info('  - Full details loaded successfully');
 
                 // Make sure the is_paid flag is still set correctly after loading details
-                if ($isPaid && ! $game->is_paid) {
+                if (count($game->platform_pricing ?? []) > 1) {
+                    $game->resolveBestPricing();
+                } elseif ($isPaid && ! $game->is_paid) {
                     $this->info('  - Restoring paid status after metadata refresh');
                     $game->is_paid = true;
                 }
@@ -467,5 +460,43 @@ class UpdateWatchlist extends Command
             fn (string $word) => strtolower($word) === 'ai' ? 'AI' : ucfirst(strtolower($word)),
             array_filter(explode(' ', $tag), fn (string $word) => $word !== '')
         ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $gameData
+     */
+    private function applyItchioCollectionPricing(Game $game, array $gameData, bool $isPaid): void
+    {
+        if ($isPaid && isset($gameData['min_price'])) {
+            $priceInDollars = round(((int) $gameData['min_price']) / 100, 2);
+            $isOnSale = isset($gameData['sale']) && ! empty($gameData['sale']) &&
+                isset($gameData['sale']['rate']) && (int) $gameData['sale']['rate'] > 0;
+            $saleDiscountPercent = $isOnSale ? (int) $gameData['sale']['rate'] : null;
+
+            $game->setPlatformPricing('itch_io', [
+                'is_paid' => true,
+                'min_price' => $priceInDollars,
+                'currency' => 'USD',
+                'is_on_sale' => $isOnSale,
+                'sale_discount_percent' => $saleDiscountPercent,
+            ]);
+
+            $game->priceSetFromApi = true;
+
+            $saleInfo = $isOnSale ? ' (on sale: ' . $saleDiscountPercent . '% off)' : '';
+            $this->info('  - Updated price from collection: $' . number_format($priceInDollars, 2) . $saleInfo);
+
+            return;
+        }
+
+        if (! $isPaid) {
+            $game->setPlatformPricing('itch_io', [
+                'is_paid' => false,
+                'min_price' => 0.0,
+                'currency' => 'USD',
+                'is_on_sale' => false,
+                'sale_discount_percent' => null,
+            ]);
+        }
     }
 }

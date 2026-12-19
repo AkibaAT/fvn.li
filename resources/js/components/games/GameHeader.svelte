@@ -54,6 +54,30 @@
     }: GameHeaderProps = $props();
 
     let editControlsContainer = $state<HTMLElement | undefined>(undefined);
+
+    const storeLinks = $derived.by(() => {
+        if (Array.isArray(game.store_links) && game.store_links.length > 0) {
+            return game.store_links as Array<{ platform: 'itch_io' | 'steam' | 'other'; url: string }>;
+        }
+        if (game.primary_url) {
+            return [{ platform: (game.platform ?? 'other') as 'itch_io' | 'steam' | 'other', url: game.primary_url as string }];
+        }
+        return [];
+    });
+
+    const hasMultipleStores = $derived((Array.isArray(game.store_platforms) ? game.store_platforms.length : storeLinks.length) > 1);
+
+    const bestPriceStoreLabel = $derived.by(() => {
+        if (!hasMultipleStores) return null;
+        switch (game.best_price_platform) {
+            case 'steam':
+                return 'Steam';
+            case 'itch_io':
+                return 'itch.io';
+            default:
+                return null;
+        }
+    });
 </script>
 
 <Card padding="lg" class="mb-6">
@@ -109,15 +133,10 @@
                         <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">{game.effective_name}</h1>
                     {/if}
                 </div>
-                <div class="flex flex-col gap-2 sm:flex-row">
-                    {#if game.primary_url}
-                        <PlatformLink
-                            url={game.primary_url}
-                            platform={game.platform}
-                            gameId={game.id}
-                            class="inline-flex items-center gap-2 font-medium text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-                        />
-                    {/if}
+                <div class="flex flex-wrap items-center gap-3">
+                    {#each storeLinks as link (link.platform + ':' + link.url)}
+                        <PlatformLink url={link.url} platform={link.platform} gameId={game.id} />
+                    {/each}
                 </div>
             </div>
 
@@ -146,7 +165,9 @@
                     {/if}
                     {#if game.is_on_sale}
                         <Badge tone="primary" size="sm">
-                            Sale{typeof game.discount_percentage === 'number' ? ` -${game.discount_percentage}%` : ''}
+                            Sale{typeof game.discount_percentage === 'number' ? ` -${game.discount_percentage}%` : ''}{bestPriceStoreLabel
+                                ? ` on ${bestPriceStoreLabel}`
+                                : ''}
                         </Badge>
                     {/if}
                     {#if game.is_paid}
@@ -156,6 +177,9 @@
                                 {game.formatted_current_price}
                             {:else}
                                 {game.formatted_current_price || 'Paid'}
+                            {/if}
+                            {#if bestPriceStoreLabel && !game.is_on_sale}
+                                <span class="ml-1 opacity-80">({bestPriceStoreLabel})</span>
                             {/if}
                         </Badge>
                     {/if}

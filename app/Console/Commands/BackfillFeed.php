@@ -274,7 +274,7 @@ class BackfillFeed extends Command
         $game = Game::firstOrNew(['itch_id' => $gameId]);
 
         try {
-            if (! $game->exists || ! $game->is_visible) {
+            if (! $game->exists || ! $game->is_visible || ! $game->isItchioGame()) {
                 DB::commit();
                 $this->output->write('.');
                 $this->skippedCount++;

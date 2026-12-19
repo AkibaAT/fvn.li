@@ -189,7 +189,8 @@ class GameObserver
 
         if ($game->wasChanged([
             'name', 'custom_name', 'description', 'custom_description', 'status', 'thumb_url', 'optimized_thumbnails',
-            'screenshots', 'custom_screenshots', 'developer', 'authors', 'game_engine', 'platform', 'is_paid', 'min_price',
+            'screenshots', 'custom_screenshots', 'developer', 'authors', 'game_engine', 'platform', 'url', 'itch_id', 'steam_app_id',
+            'is_paid', 'min_price', 'is_on_sale', 'sale_discount_percent', 'platform_pricing',
             'source_language_id', 'content_type', 'is_visible',
         ])) {
             $gameId = $game->id;

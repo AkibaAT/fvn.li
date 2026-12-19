@@ -79,6 +79,7 @@ class Game extends Model
         'currency',
         'is_on_sale',
         'sale_discount_percent',
+        'platform_pricing',
         'is_paid',
         'has_demo',
         'is_stats_extraction_disabled',
@@ -112,7 +113,7 @@ class Game extends Model
     // Removed automatic eager loading of tags to prevent N+1 queries
     // Tags should be explicitly loaded only where needed (game detail, games list)
 
-    protected $appends = ['current_price', 'original_price', 'discount_percentage', 'formatted_current_price', 'formatted_original_price', 'optimized_thumbnail_url', 'primary_url', 'effective_name'];
+    protected $appends = ['current_price', 'original_price', 'discount_percentage', 'formatted_current_price', 'formatted_original_price', 'best_price_platform', 'optimized_thumbnail_url', 'primary_url', 'store_platforms', 'store_links', 'effective_name'];
 
     protected $casts = [
         'initially_published_at' => 'datetime',
@@ -128,6 +129,7 @@ class Game extends Model
         'is_visible' => 'boolean',
         'is_on_sale' => 'boolean',
         'sale_discount_percent' => 'integer',
+        'platform_pricing' => 'array',
         'is_paid' => 'boolean',
         'has_demo' => 'boolean',
         'is_stats_extraction_disabled' => 'boolean',
@@ -169,7 +171,15 @@ class Game extends Model
         parent::boot();
 
         static::saving(function (self $game) {
-            if (! $game->slug || $game->isDirty(['url', 'name'])) {
+            $primaryUrlChanged = false;
+            if ($game->isDirty(['url', 'platform'])) {
+                $originalUrl = $game->getOriginal('url');
+                $originalPlatform = $game->getOriginal('platform') ?? $game->platform;
+                $previousPrimaryUrl = is_array($originalUrl) ? ($originalUrl[$originalPlatform] ?? null) : null;
+                $primaryUrlChanged = $previousPrimaryUrl !== $game->getPrimaryUrl();
+            }
+
+            if (! $game->slug || $game->isDirty('name') || $primaryUrlChanged) {
                 $primaryUrl = $game->getPrimaryUrl();
                 $baseSlug = null;
 
@@ -372,6 +382,26 @@ class Game extends Model
     {
         return Attribute::make(
             get: fn () => $this->getPrimaryUrl()
+        );
+    }
+
+    /**
+     * Ordered list of all store platforms this game is available on.
+     */
+    protected function storePlatforms(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->getStorePlatforms()
+        );
+    }
+
+    /**
+     * Ordered list of all store links ({ platform, url }) for this game.
+     */
+    protected function storeLinks(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->getStoreLinks()
         );
     }
 

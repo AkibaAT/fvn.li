@@ -28,8 +28,12 @@ class ClickTrackingController extends Controller
 
             $game = Game::findOrFail($validated['game_id']);
 
-            $primaryUrl = $game->getPrimaryUrl();
-            if (! $primaryUrl || ! $this->isSafeExternalUrl($primaryUrl)) {
+            $requestedUrl = isset($validated['url']) ? trim((string) $validated['url']) : null;
+            $targetUrl = ($requestedUrl && $game->hasUrl($requestedUrl))
+                ? $requestedUrl
+                : $game->getPrimaryUrl();
+
+            if (! $targetUrl || ! $this->isSafeExternalUrl($targetUrl)) {
                 // If no URL, redirect to game page on our site
                 return redirect()->route('games.show', $game->slug);
             }
@@ -55,7 +59,7 @@ class ClickTrackingController extends Controller
             );
 
             // Redirect to the project URL
-            return redirect()->away($primaryUrl)->header('Referrer-Policy', 'origin');
+            return redirect()->away($targetUrl)->header('Referrer-Policy', 'origin');
 
         } catch (ValidationException $e) {
             // On validation error, redirect back

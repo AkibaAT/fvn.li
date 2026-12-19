@@ -62,7 +62,15 @@
     let isTogglingIgnore = $state(false);
 
     const supportedPlatforms = $derived(getSupportedPlatforms(game));
-    const storePlatform = $derived(game.platform ? getStorePlatformFromString(game.platform) : 'itch_io');
+    const storePlatforms = $derived.by(() => {
+        const raw =
+            Array.isArray(game.store_platforms) && game.store_platforms.length > 0
+                ? game.store_platforms
+                : [game.platform ? game.platform : 'itch_io'];
+        const resolved = raw.map((platform) => getStorePlatformFromString(platform)).filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+        return Array.from(new Set(resolved));
+    });
 
     const handleIgnoreToggle = async (e: MouseEvent) => {
         e.preventDefault();
@@ -81,9 +89,7 @@
         }
     };
 
-    const showFooterBadges = $derived(
-        game.is_nsfw || Boolean((game as Game).is_on_sale) || game.is_paid || game.has_demo || Boolean(game.status),
-    );
+    const showFooterBadges = $derived(game.is_nsfw || Boolean((game as Game).is_on_sale) || game.is_paid || game.has_demo || Boolean(game.status));
 </script>
 
 <Card
@@ -121,14 +127,16 @@
 
             <GameMetadata {game} />
 
-            {#if storePlatform}
-                <div class="flex items-center gap-2">
-                    <StorePlatformBadge
-                        platform={storePlatform}
-                        iconMeta={getStorePlatformIcon(storePlatform)}
-                        isActive={props.selectedStorePlatforms?.includes(storePlatform)}
-                        onclick={handleStorePlatform}
-                    />
+            {#if storePlatforms.length > 0}
+                <div class="flex flex-wrap items-center gap-2">
+                    {#each storePlatforms as storePlatform (storePlatform)}
+                        <StorePlatformBadge
+                            platform={storePlatform}
+                            iconMeta={getStorePlatformIcon(storePlatform)}
+                            isActive={props.selectedStorePlatforms?.includes(storePlatform)}
+                            onclick={handleStorePlatform}
+                        />
+                    {/each}
                 </div>
             {/if}
 

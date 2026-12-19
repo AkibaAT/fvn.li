@@ -91,7 +91,7 @@ trait HasGameSearch
             'primary_word_count' => $primaryWordCount,
             'source_language_id' => $this->source_language_id,
 
-            'platform' => $this->platform,
+            'platform' => $this->getStorePlatforms(),
 
             // Platform support (from latest version - where game runs)
             'latest_version_id' => $latestVersion ? $latestVersion->id : null,

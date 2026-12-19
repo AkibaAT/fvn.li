@@ -57,6 +57,32 @@ class GameDataSyncService
     }
 
     /**
+     * Refresh pricing only from itch.io API without modifying primary metadata or versions.
+     * Used for linked secondary itch.io storefronts (e.g. Steam-primary games with an itch_id).
+     */
+    public function refreshItchioPricingOnly(Game $game): bool
+    {
+        if (! $game->itch_id) {
+            return false;
+        }
+
+        $itchClient = App::make(ItchHttpClientService::class);
+        $response = $itchClient->get("https://api.itch.io/games/{$game->itch_id}");
+        $gameData = json_decode($response->getBody()->getContents(), true);
+
+        if (! isset($gameData['game']) || ! is_array($gameData['game'])) {
+            return false;
+        }
+
+        $itchGame = $gameData['game'];
+        if (! $game->hasUrlForPlatform('itch_io') && ! empty($itchGame['url'])) {
+            $game->setUrlForPlatform('itch_io', (string) $itchGame['url']);
+        }
+
+        return $this->applyItchioApiPricing($game, $itchGame);
+    }
+
+    /**
      * Refresh the base game information from itch.io
      *
      * @throws DateMalformedStringException
@@ -81,6 +107,10 @@ class GameDataSyncService
         if (isset($gameData['game'])) {
             $game->initially_published_at = new DateTime($gameData['game']['published_at']);
             $game->thumb_url = $gameData['game']['cover_url'] ?? null;
+
+            if (! $game->priceSetFromApi) {
+                $this->applyItchioApiPricing($game, $gameData['game']);
+            }
         }
     }
 
@@ -579,6 +609,18 @@ class GameDataSyncService
             Log::info('GameDataSync: Metadata refreshed', ['game_id' => $game->id]);
             $this->progress("    [Sync] Metadata refreshed\n");
 
+            if ($game->steam_app_id) {
+                try {
+                    App::make(SteamDataSyncService::class)->refreshPricingOnly($game);
+                } catch (Throwable $e) {
+                    Log::warning('Failed to refresh linked Steam pricing during itch.io sync', [
+                        'game_id' => $game->id,
+                        'steam_app_id' => $game->steam_app_id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
             $game->error = null;
         } catch (Exception $exception) {
             $game->error = $exception->getMessage();
@@ -706,6 +748,34 @@ class GameDataSyncService
     {
         return ! $game->is_paid && ! $game->is_stats_extraction_disabled &&
             (! $game->game_engine || in_array($game->game_engine, ["Ren'Py", 'unknown'], true));
+    }
+
+    /**
+     * Apply pricing fields from an itch.io API game payload to platform_pricing['itch_io'].
+     *
+     * @param  array<string, mixed>  $itchGame
+     */
+    private function applyItchioApiPricing(Game $game, array $itchGame): bool
+    {
+        if (! array_key_exists('min_price', $itchGame)) {
+            return false;
+        }
+
+        $minPriceCents = (int) $itchGame['min_price'];
+        $isPaid = $minPriceCents > 0;
+        $saleRate = isset($itchGame['sale']['rate']) && (int) $itchGame['sale']['rate'] > 0
+            ? (int) $itchGame['sale']['rate']
+            : null;
+
+        $game->setPlatformPricing('itch_io', [
+            'is_paid' => $isPaid,
+            'min_price' => $isPaid ? round($minPriceCents / 100, 2) : 0.0,
+            'currency' => 'USD',
+            'is_on_sale' => $isPaid && $saleRate !== null,
+            'sale_discount_percent' => $isPaid ? $saleRate : null,
+        ]);
+
+        return true;
     }
 
     /**

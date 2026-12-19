@@ -253,7 +253,7 @@ class ProcessFeed extends Command
                 $game->platform = 'itch_io';
             }
 
-            if (! $game->exists || ! $game->is_visible) {
+            if (! $game->exists || ! $game->is_visible || ! $game->isItchioGame()) {
                 DB::commit();
                 $this->output->write('.');
                 $this->skippedCount++;

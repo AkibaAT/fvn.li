@@ -48,12 +48,12 @@ class SteamDataSyncService
     public function loadFullDetails(Game $game): void
     {
         try {
-            $steamUrl = $game->getPrimaryUrl();
+            $steamUrl = $game->getUrlForPlatform('steam') ?? $game->getPrimaryUrl();
             if (! $steamUrl) {
                 throw new Exception('Game does not have a Steam URL');
             }
 
-            $appId = $this->extractSteamAppId($steamUrl);
+            $appId = $this->extractSteamAppId($steamUrl) ?? ($game->steam_app_id ? (string) $game->steam_app_id : null);
             if (! $appId) {
                 throw new Exception("Could not extract Steam App ID from URL: {$steamUrl}");
             }
@@ -75,6 +75,10 @@ class SteamDataSyncService
             $this->syncSteamTags($game);
 
             app(SteamImageSyncService::class)->processImages($game, $originalThumbUrl, $originalScreenshots);
+
+            if ($game->itch_id) {
+                $this->refreshLinkedItchioPricing($game);
+            }
 
             $game->error = null;
         } catch (Exception $exception) {
@@ -188,6 +192,33 @@ class SteamDataSyncService
         ]);
     }
 
+    /**
+     * Refresh pricing only from Steam API without modifying primary metadata or versions.
+     * Used for linked secondary Steam storefronts (e.g. itch.io-primary games with a steam_app_id).
+     *
+     * @throws GuzzleException
+     */
+    public function refreshPricingOnly(Game $game): bool
+    {
+        $appId = $game->steam_app_id
+            ? (string) $game->steam_app_id
+            : ($game->getUrlForPlatform('steam') ? $this->extractSteamAppId($game->getUrlForPlatform('steam')) : null);
+
+        if (! $appId) {
+            return false;
+        }
+
+        $url = "https://store.steampowered.com/api/appdetails?appids={$appId}&cc=us&l=english";
+        $response = $this->httpClient->get($url);
+        $data = json_decode($response->getBody()->getContents(), true);
+
+        if (! isset($data[$appId]['success']) || ! $data[$appId]['success'] || ! is_array($data[$appId]['data'] ?? null)) {
+            throw new Exception("Steam API returned unsuccessful response for app ID: {$appId}");
+        }
+
+        return $this->applySteamPricing($game, $data[$appId]['data']);
+    }
+
     private function extractSteamAppId(string $url): ?string
     {
         // Pattern: https://store.steampowered.com/app/123456/Game_Name/
@@ -225,21 +256,7 @@ class SteamDataSyncService
         $game->description = $appData['short_description'] ?? null;
         $game->full_description = $appData['detailed_description'] ?? null;
 
-        if (isset($appData['is_free'])) {
-            $game->is_paid = ! $appData['is_free'];
-            $game->min_price = 0;
-            $game->currency = 'USD'; // Default for free games
-        }
-
-        if (isset($appData['price_overview'])) {
-            $game->is_paid = true;
-            // Steam prices are in cents
-            $game->min_price = $appData['price_overview']['initial'] / 100;
-            $discountPercent = $appData['price_overview']['discount_percent'] ?? 0;
-            $game->is_on_sale = $discountPercent > 0;
-            $game->sale_discount_percent = $discountPercent > 0 ? $discountPercent : null;
-            $game->currency = strtoupper($appData['price_overview']['currency'] ?? 'USD');
-        }
+        $this->applySteamPricing($game, $appData);
 
         if (isset($appData['release_date']['date'])) {
             try {
@@ -461,5 +478,52 @@ class SteamDataSyncService
             'tag_count' => count($tagIds),
             'tags' => $tagNames,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $appData
+     */
+    private function applySteamPricing(Game $game, array $appData): bool
+    {
+        if (isset($appData['price_overview']) && is_array($appData['price_overview'])) {
+            $discountPercent = (int) ($appData['price_overview']['discount_percent'] ?? 0);
+
+            $game->setPlatformPricing('steam', [
+                'is_paid' => true,
+                'min_price' => $appData['price_overview']['initial'] / 100,
+                'currency' => strtoupper((string) ($appData['price_overview']['currency'] ?? 'USD')),
+                'is_on_sale' => $discountPercent > 0,
+                'sale_discount_percent' => $discountPercent > 0 ? $discountPercent : null,
+            ]);
+
+            return true;
+        }
+
+        if (isset($appData['is_free'])) {
+            $game->setPlatformPricing('steam', [
+                'is_paid' => ! $appData['is_free'],
+                'min_price' => 0,
+                'currency' => 'USD',
+                'is_on_sale' => false,
+                'sale_discount_percent' => null,
+            ]);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function refreshLinkedItchioPricing(Game $game): void
+    {
+        try {
+            app(GameDataSyncService::class)->refreshItchioPricingOnly($game);
+        } catch (Throwable $e) {
+            Log::warning('Failed to refresh linked itch.io pricing during Steam sync', [
+                'game_id' => $game->id,
+                'itch_id' => $game->itch_id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

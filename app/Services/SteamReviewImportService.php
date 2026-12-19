@@ -48,10 +48,6 @@ class SteamReviewImportService
      */
     public function syncAllReviews(Game $game): array
     {
-        if ($game->platform !== 'steam') {
-            throw new Exception('Game is not a Steam game');
-        }
-
         if (! $game->steam_app_id) {
             throw new Exception('Game does not have a Steam App ID');
         }

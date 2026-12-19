@@ -249,7 +249,7 @@ class MeilisearchService
 
     private function applyDatabaseGameFilters(Builder $games, array $filters): void
     {
-        foreach (['status', 'game_engine', 'platform'] as $field) {
+        foreach (['status', 'game_engine'] as $field) {
             if (empty($filters[$field])) {
                 continue;
             }
@@ -257,6 +257,10 @@ class MeilisearchService
             is_array($filters[$field])
                 ? $games->whereIn($field, $filters[$field])
                 : $games->where($field, $filters[$field]);
+        }
+
+        if (! empty($filters['platform'])) {
+            $games->onStorePlatforms($filters['platform']);
         }
 
         foreach (['is_nsfw', 'is_paid', 'has_demo', 'is_on_sale'] as $field) {

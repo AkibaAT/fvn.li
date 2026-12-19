@@ -11,6 +11,7 @@ use App\Filament\Resources\Games\Pages\ViewGame;
 use App\Filament\Resources\Games\RelationManagers\GameVersionsRelationManager;
 use App\Models\Game;
 use App\Services\GameDataSyncService;
+use App\Services\GameMergeService;
 use App\Services\SteamReviewImportService;
 use BackedEnum;
 use Exception;
@@ -63,6 +64,8 @@ class GameResource extends Resource
                             ->required()
                             ->maxLength(255),
                         Select::make('platform')
+                            ->label('Primary Platform')
+                            ->helperText('Drives description, screenshots, thumbnail, and versions. Linked secondary stores contribute reviews, links, and best-price comparison.')
                             ->options([
                                 'itch_io' => 'itch.io',
                                 'steam' => 'Steam',
@@ -72,14 +75,14 @@ class GameResource extends Resource
                             ->default('itch_io'),
                         TextInput::make('itch_id')
                             ->label('itch.io Game ID')
+                            ->helperText('Links itch.io reviews and pricing (optional when primary platform is Steam).')
                             ->numeric()
-                            ->nullable()
-                            ->visible(fn (callable $get) => $get('platform') === 'itch_io'),
+                            ->nullable(),
                         TextInput::make('steam_app_id')
                             ->label('Steam App ID')
+                            ->helperText('Links Steam reviews and pricing (optional when primary platform is itch.io).')
                             ->numeric()
-                            ->nullable()
-                            ->visible(fn (callable $get) => $get('platform') === 'steam'),
+                            ->nullable(),
                         TextInput::make('status')
                             ->required()
                             ->default('In development')
@@ -307,15 +310,15 @@ class GameResource extends Resource
                         }
                     }),
                 Action::make('importSteamReviews')
-                    ->label('Import Reviews')
+                    ->label('Import Steam Reviews')
                     ->icon('heroicon-o-chat-bubble-left-right')
                     ->color('success')
                     ->requiresConfirmation()
                     ->modalHeading('Import Steam Reviews')
-                    ->modalDescription(fn (Game $record): string => "This will import English reviews from Steam for \"{$record->name}\". This may take several minutes."
+                    ->modalDescription(fn (Game $record): string => "This will import English reviews from Steam (App ID {$record->steam_app_id}) for \"{$record->name}\". This may take several minutes."
                     )
                     ->modalSubmitActionLabel('Import Reviews')
-                    ->visible(fn (Game $record): bool => $record->platform === 'steam')
+                    ->visible(fn (Game $record): bool => ! empty($record->steam_app_id))
                     ->action(function (Game $record): void {
                         try {
                             $importService = app(SteamReviewImportService::class);
@@ -330,6 +333,71 @@ class GameResource extends Resource
                         } catch (Exception $e) {
                             Notification::make()
                                 ->title('Import failed')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('mergeDuplicate')
+                    ->label('Merge Duplicate')
+                    ->icon('heroicon-o-arrows-pointing-in')
+                    ->color('warning')
+                    ->modalHeading('Merge Duplicate Game Into This Record')
+                    ->modalDescription(fn (Game $record): string => "Keep \"{$record->name}\" (#{$record->id}, primary: {$record->getPlatformName()}) as the surviving record. The selected duplicate's store IDs, URLs, pricing, reviews, lists, and progress will be moved into this game, and the duplicate row will be deleted.")
+                    ->schema([
+                        Select::make('source_game_id')
+                            ->label('Duplicate Game to Merge & Delete')
+                            ->searchable()
+                            ->required()
+                            ->getSearchResultsUsing(function (string $search, Game $record): array {
+                                return Game::query()
+                                    ->where('id', '!=', $record->id)
+                                    ->where(function (Builder $query) use ($search) {
+                                        $query->where('name', 'ilike', "%{$search}%")
+                                            ->orWhere('slug', 'ilike', "%{$search}%");
+
+                                        if (ctype_digit($search)) {
+                                            $numeric = (int) $search;
+                                            $query->orWhere('id', $numeric)
+                                                ->orWhere('itch_id', $numeric)
+                                                ->orWhere('steam_app_id', $numeric);
+                                        }
+                                    })
+                                    ->limit(25)
+                                    ->get()
+                                    ->mapWithKeys(fn (Game $game): array => [
+                                        $game->id => sprintf(
+                                            '#%d — %s [%s%s%s]%s',
+                                            $game->id,
+                                            $game->name,
+                                            $game->getPlatformName(),
+                                            $game->itch_id ? " | itch:{$game->itch_id}" : '',
+                                            $game->steam_app_id ? " | steam:{$game->steam_app_id}" : '',
+                                            $game->is_visible ? '' : ' (hidden)'
+                                        ),
+                                    ])
+                                    ->all();
+                            })
+                            ->getOptionLabelUsing(function ($value): ?string {
+                                $game = Game::find($value);
+
+                                return $game ? "#{$game->id} — {$game->name} [{$game->getPlatformName()}]" : null;
+                            }),
+                    ])
+                    ->modalSubmitActionLabel('Merge & Delete Duplicate')
+                    ->action(function (Game $record, array $data): void {
+                        try {
+                            $source = Game::findOrFail((int) $data['source_game_id']);
+                            $stats = app(GameMergeService::class)->merge($record, $source);
+
+                            Notification::make()
+                                ->title('Games merged successfully')
+                                ->body("Merged #{$source->id} (\"{$source->name}\") into \"{$record->name}\". Moved {$stats['ratings_moved']} ratings, {$stats['list_entries_moved']} list entries, and {$stats['user_progress_moved']} progress records.")
+                                ->success()
+                                ->send();
+                        } catch (Exception $e) {
+                            Notification::make()
+                                ->title('Merge failed')
                                 ->body($e->getMessage())
                                 ->danger()
                                 ->send();

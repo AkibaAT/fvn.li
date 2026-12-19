@@ -144,9 +144,23 @@ interface Game {
     is_on_sale?: boolean;
     sale_discount_percent?: number;
     discount_percentage?: number;
-    url?: string;
+    url?: Record<string, string> | string;
     platform?: 'itch_io' | 'steam' | 'other';
     primary_url?: string | null;
+    store_platforms?: Array<'itch_io' | 'steam' | 'other'>;
+    store_links?: Array<{ platform: 'itch_io' | 'steam' | 'other'; url: string }>;
+    best_price_platform?: 'itch_io' | 'steam' | 'other' | null;
+    platform_pricing?: Record<
+        string,
+        {
+            is_paid: boolean;
+            min_price: number | null;
+            currency: string;
+            is_on_sale: boolean;
+            sale_discount_percent: number | null;
+            updated_at?: string;
+        }
+    >;
     custom_css?: string;
     custom_tags?: string;
     is_visible?: boolean;
