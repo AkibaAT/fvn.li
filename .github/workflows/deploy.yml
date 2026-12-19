@@ -115,15 +115,18 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'production' && 'production' || 'development' }}
     permissions:
+      actions: read
       contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # Needed to check the full pushed range for file changes
+          fetch-depth: 0 # Needed to diff against the last successfully deployed commit
 
       - name: Set deployment variables
         id: vars
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "REPO_LOWER=$(echo ${{ github.repository }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
           REF_NAME="${{ github.ref_name }}"
@@ -142,26 +145,32 @@ jobs:
           FORCE_SOCIAL_IMAGES="${{ inputs.force_social_images || false }}"
 
           CHANGED_FILES="$(mktemp)"
-          BASE_SHA="${{ github.event.before }}"
           HEAD_SHA="${{ github.sha }}"
+          LAST_DEPLOYED_SHA="$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?branch=${REF_NAME}&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)"
 
-          if [[ "${{ github.event_name }}" == "push" && "$BASE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            git diff --name-only "$BASE_SHA" "$HEAD_SHA" > "$CHANGED_FILES"
-          elif git rev-parse --verify HEAD^ >/dev/null 2>&1; then
-            git diff --name-only HEAD^ HEAD > "$CHANGED_FILES"
+          if [[ -n "$LAST_DEPLOYED_SHA" ]] && git cat-file -e "${LAST_DEPLOYED_SHA}^{commit}" 2>/dev/null; then
+            echo "Comparing against last successfully deployed commit: $LAST_DEPLOYED_SHA"
+            git diff --name-only "$LAST_DEPLOYED_SHA" "$HEAD_SHA" > "$CHANGED_FILES"
           else
+            echo "Last successfully deployed commit unavailable (${LAST_DEPLOYED_SHA:-none}); rebuilding Docker images."
             git ls-tree -r --name-only HEAD > "$CHANGED_FILES"
           fi
 
           # Check if Dockerfile or related files have changed
           DOCKERFILE_CHANGED=false
-          grep -q -E '^docker/(app/.*|production/docker-compose\.yml)$' "$CHANGED_FILES" && DOCKERFILE_CHANGED=true
+          if grep -q -E '^docker/(app/.*|production/docker-compose\.yml)$' "$CHANGED_FILES"; then
+            DOCKERFILE_CHANGED=true
+          fi
           [[ "$FORCE_APP_IMAGE" == "true" ]] && DOCKERFILE_CHANGED=true
           echo "dockerfile_changed=$DOCKERFILE_CHANGED" >> $GITHUB_OUTPUT
 
           # Check if social image generator Dockerfile or script changed
           SOCIAL_IMAGES_CHANGED=false
-          grep -q -E '^docker/social-images/.*$' "$CHANGED_FILES" && SOCIAL_IMAGES_CHANGED=true
+          if grep -q -E '^docker/social-images/.*$' "$CHANGED_FILES"; then
+            SOCIAL_IMAGES_CHANGED=true
+          fi
           [[ "$FORCE_SOCIAL_IMAGES" == "true" ]] && SOCIAL_IMAGES_CHANGED=true
           echo "social_images_changed=$SOCIAL_IMAGES_CHANGED" >> $GITHUB_OUTPUT
 
