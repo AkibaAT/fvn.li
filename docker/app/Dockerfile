@@ -8,6 +8,8 @@ ARG BUTLER_LINUX_AMD64_SHA256=bbb2eb17747aeec5f5d7ec0f0e5ffcd595af075fb5b75336b5
 ARG BUTLER_LINUX_ARM64_SHA256=5268faa7dc0ac71c8137a7691a01430f21d20084759b2ed4bf2b954418b60457
 ARG UNRPYC_VERSION=2.0.4
 ARG UNRPYC_SHA256=bf2b176a82747bb98ece3a20c33872c9d1e448072096626ee084e805c7c8177d
+ARG INSTALL_PHP_EXTENSIONS_VERSION=0.13.0
+ARG INSTALL_PHP_EXTENSIONS_SHA256=a9c3350c1973815ed816c76a5f6893ec154b78d9f62f9be89e12245c02719230
 
 # Set working directory
 WORKDIR /app
@@ -80,24 +82,25 @@ RUN apt-get update \
         && rm -rf /tmp/butler-extract /tmp/butler.zip \
         && butler -V \
     ) \
+    && curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 15 "https://github.com/mlocati/install-php-extensions/releases/download/${INSTALL_PHP_EXTENSIONS_VERSION}/install-php-extensions" -o /tmp/install-php-extensions \
+    && echo "${INSTALL_PHP_EXTENSIONS_SHA256}  /tmp/install-php-extensions" | sha256sum -c - \
+    && install -m 0755 /tmp/install-php-extensions /usr/local/bin/install-php-extensions \
+    && rm -f /tmp/install-php-extensions \
     && install-php-extensions \
         bcmath \
         bz2 \
         exif \
         gd \
-        igbinary \
         intl \
         mbstring \
-        memcached \
         opcache \
         pcntl \
         pdo_mysql \
         pdo_pgsql \
         pgsql \
-        rdkafka \
-        redis \
         sockets \
         zip \
+    && install-php-extensions --unsupported-extensions=force 'redis:^6.4@RC' \
     && cp ${PHP_INI_DIR}/php.ini-production ${PHP_INI_DIR}/php.ini
 
 
