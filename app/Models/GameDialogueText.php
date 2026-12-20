@@ -41,12 +41,11 @@ class GameDialogueText extends Model
 
     public static function makeAllSearchableUsing($query)
     {
-        $gameIds = DB::table('version_dialogue_lines as vdl')
-            ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
+        $gameIds = DB::table('dialogue_lines')
             ->distinct()
-            ->pluck('gv.game_id');
+            ->pluck('game_id');
 
-        return $gameIds->map(fn ($gameId) => static::getForGame($gameId))->flatten();
+        return $gameIds->map(fn ($gameId) => static::getForGame((int) $gameId))->flatten();
     }
 
     public static function getAllGameDialogueTexts(): Collection
@@ -60,8 +59,9 @@ class GameDialogueText extends Model
                 FROM game_versions gv
                 WHERE EXISTS (
                     SELECT 1
-                    FROM version_dialogue_lines vdl
-                    WHERE vdl.game_version_id = gv.id
+                    FROM dialogue_lines dl
+                    WHERE dl.game_id = gv.game_id
+                      AND dl.version_ids @> ARRAY[gv.id::integer]
                     LIMIT 1
                 )
                 ORDER BY gv.game_id, gv.is_latest DESC, gv.published_at DESC NULLS LAST, gv.id DESC
@@ -69,32 +69,33 @@ class GameDialogueText extends Model
             current_texts AS (
                 SELECT
                     udt.id as text_id,
-                    gv.game_id,
+                    dl.game_id,
                     udt.text_content,
-                    vdl.iso_code as language,
+                    dl.iso_code as language,
                     g.name as game_name,
                     gv.id as current_version_id,
                     gv.version as current_version,
                     gv.published_at as current_version_published_at,
-                    ARRAY_AGG(DISTINCT vdl.character_id ORDER BY vdl.character_id) FILTER (WHERE vdl.character_id IS NOT NULL) as character_ids
+                    ARRAY_AGG(DISTINCT dl.character_id ORDER BY dl.character_id) FILTER (WHERE dl.character_id IS NOT NULL) as character_ids
                 FROM unique_dialogue_texts udt
-                INNER JOIN version_dialogue_lines vdl ON udt.id = vdl.text_id
-                INNER JOIN current_versions cv ON cv.id = vdl.game_version_id
-                INNER JOIN game_versions gv ON vdl.game_version_id = gv.id
-                INNER JOIN games g ON gv.game_id = g.id
-                GROUP BY udt.id, gv.game_id, udt.text_content, vdl.iso_code, g.name, gv.id, gv.version, gv.published_at
+                INNER JOIN dialogue_lines dl ON udt.id = dl.text_id
+                INNER JOIN current_versions cv ON cv.game_id = dl.game_id AND dl.version_ids @> ARRAY[cv.id::integer]
+                INNER JOIN game_versions gv ON gv.id = cv.id
+                INNER JOIN games g ON dl.game_id = g.id
+                GROUP BY udt.id, dl.game_id, udt.text_content, dl.iso_code, g.name, gv.id, gv.version, gv.published_at
             ),
             first_seen AS (
-                SELECT DISTINCT ON (gv.game_id, vdl.text_id, vdl.iso_code)
-                    gv.game_id,
-                    vdl.text_id,
-                    vdl.iso_code as language,
+                SELECT DISTINCT ON (dl.game_id, dl.text_id, dl.iso_code)
+                    dl.game_id,
+                    dl.text_id,
+                    dl.iso_code as language,
                     gv.id as first_seen_version_id,
                     gv.version as first_seen_version,
                     gv.published_at as first_seen_published_at
-                FROM version_dialogue_lines vdl
-                INNER JOIN game_versions gv ON vdl.game_version_id = gv.id
-                ORDER BY gv.game_id, vdl.text_id, vdl.iso_code, gv.published_at ASC NULLS LAST, gv.id ASC
+                FROM dialogue_lines dl
+                CROSS JOIN LATERAL unnest(dl.version_ids) AS v_id
+                INNER JOIN game_versions gv ON gv.id = v_id
+                ORDER BY dl.game_id, dl.text_id, dl.iso_code, gv.published_at ASC NULLS LAST, gv.id ASC
             )
             SELECT
                 current_texts.*,
@@ -398,12 +399,11 @@ class GameDialogueText extends Model
             }
         }
 
-        $historicalRows = DB::table('version_dialogue_lines as vdl')
-            ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
-            ->join('unique_dialogue_texts as udt', 'vdl.text_id', '=', 'udt.id')
-            ->where('gv.game_id', $gameId)
+        $historicalRows = DB::table('dialogue_lines as dl')
+            ->join('unique_dialogue_texts as udt', 'dl.text_id', '=', 'udt.id')
+            ->where('dl.game_id', $gameId)
             ->whereRaw("trim(udt.text_content) != ''")
-            ->select(['vdl.text_id', 'vdl.iso_code'])
+            ->select(['dl.text_id', 'dl.iso_code'])
             ->distinct()
             ->get();
 
@@ -421,13 +421,14 @@ class GameDialogueText extends Model
     {
         return '
             WITH current_version AS (
-                SELECT gv.id
+                SELECT gv.id, gv.game_id
                 FROM game_versions gv
                 WHERE gv.game_id = ?
                 AND EXISTS (
                     SELECT 1
-                    FROM version_dialogue_lines vdl
-                    WHERE vdl.game_version_id = gv.id
+                    FROM dialogue_lines dl
+                    WHERE dl.game_id = gv.game_id
+                      AND dl.version_ids @> ARRAY[gv.id::integer]
                     LIMIT 1
                 )
                 ORDER BY gv.is_latest DESC, gv.published_at DESC NULLS LAST, gv.id DESC
@@ -436,32 +437,33 @@ class GameDialogueText extends Model
             current_texts AS (
                 SELECT
                     udt.id as text_id,
-                    gv.game_id,
+                    dl.game_id,
                     udt.text_content,
-                    vdl.iso_code as language,
+                    dl.iso_code as language,
                     g.name as game_name,
                     gv.id as current_version_id,
                     gv.version as current_version,
                     gv.published_at as current_version_published_at,
-                    ARRAY_AGG(DISTINCT vdl.character_id ORDER BY vdl.character_id) FILTER (WHERE vdl.character_id IS NOT NULL) as character_ids
+                    ARRAY_AGG(DISTINCT dl.character_id ORDER BY dl.character_id) FILTER (WHERE dl.character_id IS NOT NULL) as character_ids
                 FROM unique_dialogue_texts udt
-                INNER JOIN version_dialogue_lines vdl ON udt.id = vdl.text_id
-                INNER JOIN current_version cv ON cv.id = vdl.game_version_id
-                INNER JOIN game_versions gv ON vdl.game_version_id = gv.id
-                INNER JOIN games g ON gv.game_id = g.id
-                GROUP BY udt.id, gv.game_id, udt.text_content, vdl.iso_code, g.name, gv.id, gv.version, gv.published_at
+                INNER JOIN dialogue_lines dl ON udt.id = dl.text_id
+                INNER JOIN current_version cv ON cv.game_id = dl.game_id AND dl.version_ids @> ARRAY[cv.id::integer]
+                INNER JOIN game_versions gv ON gv.id = cv.id
+                INNER JOIN games g ON dl.game_id = g.id
+                GROUP BY udt.id, dl.game_id, udt.text_content, dl.iso_code, g.name, gv.id, gv.version, gv.published_at
             ),
             first_seen AS (
-                SELECT DISTINCT ON (vdl.text_id, vdl.iso_code)
-                    vdl.text_id,
-                    vdl.iso_code as language,
+                SELECT DISTINCT ON (dl.text_id, dl.iso_code)
+                    dl.text_id,
+                    dl.iso_code as language,
                     gv.id as first_seen_version_id,
                     gv.version as first_seen_version,
                     gv.published_at as first_seen_published_at
-                FROM version_dialogue_lines vdl
-                INNER JOIN game_versions gv ON vdl.game_version_id = gv.id
-                WHERE gv.game_id = ?
-                ORDER BY vdl.text_id, vdl.iso_code, gv.published_at ASC NULLS LAST, gv.id ASC
+                FROM dialogue_lines dl
+                CROSS JOIN LATERAL unnest(dl.version_ids) AS v_id
+                INNER JOIN game_versions gv ON gv.id = v_id
+                WHERE dl.game_id = ?
+                ORDER BY dl.text_id, dl.iso_code, gv.published_at ASC NULLS LAST, gv.id ASC
             )
             SELECT
                 current_texts.*,

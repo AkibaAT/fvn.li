@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\DialogueLine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -45,18 +46,16 @@ class CharacterSpecialAssignmentService
         foreach ($charactersToProcess as $characterName) {
             Log::info("Processing special character: {$characterName}");
 
-            $versionsQuery = DB::table('version_dialogue_lines as vdl')
-                ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
-                ->join('characters as c', 'vdl.character_id', '=', 'c.id')
+            $versionsQuery = DB::table('dialogue_lines as dl')
+                ->join('characters as c', 'dl.character_id', '=', 'c.id')
                 ->where('c.character_id', $characterName)
-                ->select('vdl.game_version_id')
-                ->distinct();
+                ->selectRaw('DISTINCT unnest(dl.version_ids) as game_version_id');
 
             if ($gameId) {
-                $versionsQuery->where('gv.game_id', $gameId);
+                $versionsQuery->where('dl.game_id', $gameId);
             }
 
-            $versionIds = $versionsQuery->pluck('game_version_id');
+            $versionIds = $versionsQuery->pluck('game_version_id')->map(fn ($id) => (int) $id);
 
             Log::info("Found {$versionIds->count()} versions with '{$characterName}' character");
 
@@ -106,8 +105,9 @@ class CharacterSpecialAssignmentService
             return 0;
         }
 
-        $specialLines = DB::table('version_dialogue_lines')
-            ->where('game_version_id', $versionId)
+        $specialLines = DB::table('dialogue_lines')
+            ->where('game_id', $gameId)
+            ->whereRaw('version_ids @> ARRAY[?::integer]', [$versionId])
             ->where('character_id', $specialCharacter->id)
             ->orderBy('file_path')
             ->orderBy('line_number')
@@ -141,8 +141,8 @@ class CharacterSpecialAssignmentService
         $linesReassigned = 0;
 
         foreach ($specialLines as $specialLine) {
-            $previousLine = DB::table('version_dialogue_lines')
-                ->where('game_version_id', $versionId)
+            $previousLine = DB::table('dialogue_lines')
+                ->whereRaw('version_ids @> ARRAY[?::integer]', [$versionId])
                 ->where('file_path', $specialLine->file_path)
                 ->where('line_number', '<', $specialLine->line_number)
                 ->orderBy('line_number', 'desc')
@@ -152,9 +152,7 @@ class CharacterSpecialAssignmentService
                 if ($dryRun) {
                     Log::info("Would reassign {$characterName} line {$specialLine->id} to character {$previousLine->character_id}");
                 } else {
-                    DB::table('version_dialogue_lines')
-                        ->where('id', $specialLine->id)
-                        ->update(['character_id' => $previousLine->character_id]);
+                    DialogueLine::reassignCharacterForVersion((int) $specialLine->id, $versionId, (int) $previousLine->character_id);
 
                     Log::info("Reassigned {$characterName} line {$specialLine->id} to character {$previousLine->character_id}");
                 }
@@ -197,9 +195,7 @@ class CharacterSpecialAssignmentService
             if ($dryRun) {
                 Log::info("Would reassign {$characterName} line {$specialLine->id} to narrator (character {$narratorCharacterId})");
             } else {
-                DB::table('version_dialogue_lines')
-                    ->where('id', $specialLine->id)
-                    ->update(['character_id' => $narratorCharacterId]);
+                DialogueLine::reassignCharacterForVersion((int) $specialLine->id, $versionId, (int) $narratorCharacterId);
 
                 Log::info("Reassigned {$characterName} line {$specialLine->id} to narrator (character {$narratorCharacterId})");
             }

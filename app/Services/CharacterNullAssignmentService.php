@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Character;
+use App\Models\DialogueLine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -21,17 +22,16 @@ class CharacterNullAssignmentService
     {
         Log::info('Checking for NULL character_id assignments...');
 
-        $query = DB::table('version_dialogue_lines')
+        $query = DB::table('dialogue_lines')
             ->whereNull('character_id');
 
         if ($gameId) {
-            $query->join('game_versions', 'version_dialogue_lines.game_version_id', '=', 'game_versions.id')
-                ->where('game_versions.game_id', $gameId);
+            $query->where('game_id', $gameId);
         }
 
-        $nullDialogueLines = $query->get();
+        $nullCount = $query->count();
 
-        if ($nullDialogueLines->isEmpty()) {
+        if ($nullCount === 0) {
             Log::info('No NULL character_id assignments found.');
 
             return [
@@ -41,32 +41,31 @@ class CharacterNullAssignmentService
             ];
         }
 
-        Log::info(sprintf('Found %d dialogue lines with NULL character_id', $nullDialogueLines->count()));
+        Log::info(sprintf('Found %d dialogue lines with NULL character_id', $nullCount));
 
-        $gameVersionsQuery = DB::table('version_dialogue_lines as vdl')
-            ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
-            ->whereNull('vdl.character_id')
-            ->select('gv.game_id')
+        $gameIdsQuery = DB::table('dialogue_lines')
+            ->whereNull('character_id')
+            ->select('game_id')
             ->distinct();
 
         if ($gameId) {
-            $gameVersionsQuery->where('gv.game_id', $gameId);
+            $gameIdsQuery->where('game_id', $gameId);
         }
 
-        $gameVersions = $gameVersionsQuery->pluck('game_id');
+        $gameIds = $gameIdsQuery->pluck('game_id');
 
-        Log::info(sprintf('Found %d games with NULL character assignments', $gameVersions->count()));
+        Log::info(sprintf('Found %d games with NULL character assignments', $gameIds->count()));
 
         $linesUpdated = 0;
         $narratorCharactersCreated = 0;
 
-        foreach ($gameVersions as $currentGameId) {
+        foreach ($gameIds as $currentGameId) {
+            $currentGameId = (int) $currentGameId;
+
             if ($dryRun) {
-                // Count how many lines would be updated for this game
-                $linesToUpdate = DB::table('version_dialogue_lines as vdl')
-                    ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
-                    ->where('gv.game_id', $currentGameId)
-                    ->whereNull('vdl.character_id')
+                $linesToUpdate = DB::table('dialogue_lines')
+                    ->where('game_id', $currentGameId)
+                    ->whereNull('character_id')
                     ->count();
 
                 Log::info("Would update {$linesToUpdate} NULL character assignments for game {$currentGameId}");
@@ -91,11 +90,7 @@ class CharacterNullAssignmentService
                 Log::info("Created narrator character for game {$currentGameId}");
             }
 
-            $updated = DB::table('version_dialogue_lines as vdl')
-                ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
-                ->where('gv.game_id', $currentGameId)
-                ->whereNull('vdl.character_id')
-                ->update(['vdl.character_id' => $narratorCharacter->id]);
+            $updated = DialogueLine::reassignNullCharactersForGame($currentGameId, (int) $narratorCharacter->id);
 
             $linesUpdated += $updated;
             Log::info("Updated {$updated} NULL character assignments for game {$currentGameId}");
@@ -104,7 +99,7 @@ class CharacterNullAssignmentService
         $result = [
             'lines_updated' => $linesUpdated,
             'narrator_characters_created' => $narratorCharactersCreated,
-            'games_processed' => $gameVersions->count(),
+            'games_processed' => $gameIds->count(),
         ];
 
         Log::info(sprintf(

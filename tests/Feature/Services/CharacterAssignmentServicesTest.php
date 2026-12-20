@@ -23,7 +23,8 @@ function assignmentText(string $text = 'Line'): UniqueDialogueText
 function assignmentLine(GameVersion $version, ?Character $character, int $line, string $file = 'script.rpy'): DialogueLine
 {
     return DialogueLine::create([
-        'game_version_id' => $version->id,
+        'game_id' => $version->game_id,
+        'version_ids' => [$version->id],
         'character_id' => $character?->id,
         'iso_code' => 'eng',
         'file_path' => $file,

@@ -78,8 +78,7 @@ function makeDialogueFixture(): array
         'text_content' => 'Moonlight archive keeps important clues together.',
         'text_hash' => md5('Moonlight archive keeps important clues together.'),
     ]);
-    $line = DialogueLine::factory()->create([
-        'game_version_id' => $version->id,
+    $line = DialogueLine::factory()->forVersion($version)->create([
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'text_id' => $text->id,
@@ -176,7 +175,9 @@ it('returns dialogue options for versions, available languages, characters, and 
 
 it('transforms dialogue search service results into API response rows', function () {
     [$game, $version, $character, $line] = makeDialogueFixture();
-    $line->load(['gameVersion.game', 'gameVersion', 'text', 'character']);
+    $line->load(['game', 'text', 'character']);
+    $line->setRelation('gameVersion', $version->load('game'));
+    $line->setAttribute('game_version_id', $version->id);
     $line->highlighted_text = '<mark>Moonlight</mark> archive keeps important clues together.';
 
     $this->mock(DialogueSearchService::class, function (MockInterface $mock) use ($line) {
@@ -232,8 +233,7 @@ it('rejects oversized uncached word frequency corpora before tokenizing them', f
         'text_hash' => md5($text),
     ]);
 
-    DialogueLine::factory()->create([
-        'game_version_id' => $version->id,
+    DialogueLine::factory()->forVersion($version)->create([
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'text_id' => $uniqueText->id,

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\DialogueLine;
 use App\Models\Game;
 use App\Services\CharacterStatsCalculationService;
 use Illuminate\Support\Facades\DB;
@@ -38,16 +39,15 @@ it('recalculates language stats when character stats are updated', function () {
         'updated_at' => now(),
     ]);
 
-    DB::table('version_dialogue_lines')->insert([
-        'game_version_id' => $versionId,
+    DialogueLine::upsertVersionBatch($game->id, $versionId, [[
         'character_id' => $characterId,
         'iso_code' => 'eng',
         'text_id' => $textId,
         'file_path' => 'test.rpy',
         'line_number' => 1,
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
+        'context' => null,
+        'occurrence' => 1,
+    ]]);
 
     $result = $this->service->calculateAndSaveStatsForVersion($versionId);
 

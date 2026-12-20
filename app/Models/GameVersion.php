@@ -180,9 +180,11 @@ class GameVersion extends Model
         return $query->get();
     }
 
-    public function dialogueLines(): HasMany
+    public function dialogueLines(): Builder
     {
-        return $this->hasMany(DialogueLine::class);
+        return DialogueLine::query()
+            ->where('dialogue_lines.game_id', $this->game_id)
+            ->forVersion((int) $this->id);
     }
 
     /**

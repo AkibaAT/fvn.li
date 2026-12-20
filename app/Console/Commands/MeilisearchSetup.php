@@ -344,10 +344,9 @@ class MeilisearchSetup extends Command
             $this->info('    Games imported');
 
             // Import dialogue texts (deduplicated per game)
-            $gameIds = DB::table('version_dialogue_lines as vdl')
-                ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
+            $gameIds = DB::table('dialogue_lines')
                 ->distinct()
-                ->pluck('gv.game_id');
+                ->pluck('game_id');
 
             $totalGames = $gameIds->count();
             $this->line("  - Importing dialogue texts from {$totalGames} games (per-game deduplication)...");

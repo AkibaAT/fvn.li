@@ -74,10 +74,9 @@ class IndexGameDialogueTexts extends Command
     {
         GameDialogueText::deleteAllSearchDocuments();
 
-        $gameIds = DB::table('version_dialogue_lines as vdl')
-            ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
+        $gameIds = DB::table('dialogue_lines')
             ->distinct()
-            ->pluck('gv.game_id');
+            ->pluck('game_id');
 
         $totalGames = $gameIds->count();
         $this->info("Found {$totalGames} games with dialogue to index");

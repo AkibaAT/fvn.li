@@ -49,9 +49,9 @@ class GameStatsDialoguePersister
         array $foundLanguages = [],
         array $languageCodes = []
     ): int {
-        $this->progress("    [Dialogue] Deleting existing dialogue lines\n");
-        DialogueLine::where('game_version_id', $version->id)->delete();
-        $this->progress("    [Dialogue] Existing lines deleted\n");
+        $this->progress("    [Dialogue] Detaching existing dialogue lines\n");
+        DialogueLine::detachVersion((int) $version->id, (int) $version->game_id);
+        $this->progress("    [Dialogue] Existing lines detached\n");
 
         $menuChoiceCharacter = $this->essentialCharacterService->getOrCreateMenuChoiceCharacter($version->game_id);
         $narratorCharacter = $this->essentialCharacterService->getOrCreateNarratorCharacter($version->game_id);
@@ -69,6 +69,7 @@ class GameStatsDialoguePersister
             );
         }
         $buffer = [];
+        $occurrenceCounts = [];
         $written = 0;
 
         foreach ($payload->dialogueLines() as [$langKey, $line]) {
@@ -90,14 +91,14 @@ class GameStatsDialoguePersister
             $buffer[] = $line;
 
             if (count($buffer) >= self::BATCH_SIZE) {
-                $written += $this->flushBatch($version, $buffer, $now, $foundLanguages, $defaultLanguage, $characterCache);
+                $written += $this->flushBatch($version, $buffer, $now, $foundLanguages, $defaultLanguage, $characterCache, $occurrenceCounts);
                 $buffer = [];
                 $this->progress("    [Dialogue] {$written} lines written\n");
             }
         }
 
         if ($buffer !== []) {
-            $written += $this->flushBatch($version, $buffer, $now, $foundLanguages, $defaultLanguage, $characterCache);
+            $written += $this->flushBatch($version, $buffer, $now, $foundLanguages, $defaultLanguage, $characterCache, $occurrenceCounts);
         }
 
         $this->progress("    [Dialogue] All dialogue lines inserted ({$written} total)\n");
@@ -303,8 +304,8 @@ class GameStatsDialoguePersister
 
     public function queueWordFrequencyCalculations(int $versionId): void
     {
-        $languages = DB::table('version_dialogue_lines')
-            ->where('game_version_id', $versionId)
+        $languages = DB::table('dialogue_lines')
+            ->whereRaw('version_ids @> ARRAY[?::integer]', [$versionId])
             ->distinct()
             ->pluck('iso_code');
 
@@ -326,10 +327,11 @@ class GameStatsDialoguePersister
     }
 
     /**
-     * Deduplicate, resolve and insert one batch of prepared lines.
+     * Deduplicate, resolve and upsert one batch of prepared lines.
      *
      * @param  array<int, array<string, mixed>>  $buffer
-     * @return int the number of rows inserted
+     * @param  array<string, int>  $occurrenceCounts
+     * @return int the number of rows upserted
      */
     private function flushBatch(
         GameVersion $version,
@@ -337,7 +339,8 @@ class GameStatsDialoguePersister
         $now,
         array $foundLanguages,
         string $defaultLanguage,
-        array &$characterCache
+        array &$characterCache,
+        array &$occurrenceCounts
     ): int {
         $textIdMapping = $this->persistUniqueTexts($buffer, $now);
         $dialogueBatch = [];
@@ -354,16 +357,31 @@ class GameStatsDialoguePersister
                 continue;
             }
 
+            $characterId = $this->characterIdForLine($version, $line, $foundLanguages, $defaultLanguage, $characterCache);
+            $isoCode = (string) $line['iso_code'];
+            $filePath = (string) ($line['file'] ?? '');
+            $lineNumber = (int) ($line['line'] ?? 0);
+            $context = isset($line['context']) ? (string) $line['context'] : null;
+
+            $dedupeKey = implode("\x1f", [
+                (string) $characterId,
+                $isoCode,
+                $filePath,
+                (string) $lineNumber,
+                $context ?? '',
+                (string) $textId,
+            ]);
+            $occurrence = ($occurrenceCounts[$dedupeKey] ?? 0) + 1;
+            $occurrenceCounts[$dedupeKey] = $occurrence;
+
             $dialogueBatch[] = [
-                'game_version_id' => $version->id,
-                'character_id' => $this->characterIdForLine($version, $line, $foundLanguages, $defaultLanguage, $characterCache),
-                'iso_code' => $line['iso_code'],
-                'file_path' => $line['file'] ?? '',
-                'line_number' => $line['line'] ?? 0,
-                'text_id' => $textId,
-                'context' => $line['context'] ?? null,
-                'created_at' => $now,
-                'updated_at' => $now,
+                'character_id' => $characterId,
+                'iso_code' => $isoCode,
+                'file_path' => $filePath,
+                'line_number' => $lineNumber,
+                'text_id' => (int) $textId,
+                'context' => $context,
+                'occurrence' => $occurrence,
             ];
         }
 
@@ -371,9 +389,7 @@ class GameStatsDialoguePersister
             return 0;
         }
 
-        DB::table('version_dialogue_lines')->insert($dialogueBatch);
-
-        return count($dialogueBatch);
+        return DialogueLine::upsertVersionBatch((int) $version->game_id, (int) $version->id, $dialogueBatch);
     }
 
     /**

@@ -89,10 +89,10 @@ class DialogueWordFrequencyService
             }
         }
 
-        $baseQuery = DB::table('version_dialogue_lines as vdl')
-            ->join('unique_dialogue_texts as udt', 'udt.id', '=', 'vdl.text_id')
-            ->where('vdl.game_version_id', '=', $versionId)
-            ->where('vdl.iso_code', '=', $language)
+        $baseQuery = DB::table('dialogue_lines as dl')
+            ->join('unique_dialogue_texts as udt', 'udt.id', '=', 'dl.text_id')
+            ->whereRaw('dl.version_ids @> ARRAY[?::integer]', [$versionId])
+            ->where('dl.iso_code', '=', $language)
             ->whereNotNull('udt.text_content');
 
         $corpusStats = (clone $baseQuery)
@@ -116,7 +116,7 @@ class DialogueWordFrequencyService
 
         $dialogueTexts = (clone $baseQuery)
             ->select('udt.text_content')
-            ->orderBy('vdl.id')
+            ->orderBy('dl.id')
             ->cursor();
 
         $wordCounts = [];

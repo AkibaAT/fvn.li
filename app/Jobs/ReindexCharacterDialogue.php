@@ -36,11 +36,10 @@ class ReindexCharacterDialogue implements ShouldBeUnique, ShouldQueue
 
     public function handle(ObserverSearchIndexService $searchIndexService): void
     {
-        $gameIds = DB::table('version_dialogue_lines')
+        $gameIds = DB::table('dialogue_lines')
             ->where('character_id', $this->characterId)
-            ->join('game_versions', 'version_dialogue_lines.game_version_id', '=', 'game_versions.id')
             ->distinct()
-            ->pluck('game_versions.game_id');
+            ->pluck('game_id');
 
         if ($gameIds->isNotEmpty()) {
             $searchIndexService->reindexDialogue(

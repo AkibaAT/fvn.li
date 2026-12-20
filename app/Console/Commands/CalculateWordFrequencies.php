@@ -36,21 +36,24 @@ class CalculateWordFrequencies extends Command
         $language = $this->option('language');
         $force = $this->option('force');
 
-        $query = DB::table('version_dialogue_lines as vdl')
-            ->select('vdl.game_version_id', 'vdl.iso_code')
-            ->distinct()
+        $query = DB::table('dialogue_lines as dl')
+            ->selectRaw('DISTINCT unnest(dl.version_ids) as game_version_id, dl.iso_code')
             // Exclude Q-codes (reserved for local use, not displayed)
-            ->where('vdl.iso_code', 'NOT LIKE', 'q%');
+            ->where('dl.iso_code', 'NOT LIKE', 'q%');
 
         if ($versionId) {
-            $query->where('vdl.game_version_id', '=', $versionId);
+            $query->whereRaw('dl.version_ids @> ARRAY[?::integer]', [(int) $versionId]);
         }
 
         if ($language) {
-            $query->where('vdl.iso_code', '=', $language);
+            $query->where('dl.iso_code', '=', $language);
         }
 
         $combinations = $query->get();
+
+        if ($versionId) {
+            $combinations = $combinations->filter(fn ($row) => (int) $row->game_version_id === (int) $versionId)->values();
+        }
 
         if ($combinations->isEmpty()) {
             $this->warn('No dialogue data found for the specified criteria.');
@@ -102,10 +105,10 @@ class CalculateWordFrequencies extends Command
         $includePhrases = true;
         $minWordLength = 3;
 
-        $dialogueTexts = DB::table('version_dialogue_lines as vdl')
-            ->join('unique_dialogue_texts as udt', 'udt.id', '=', 'vdl.text_id')
-            ->where('vdl.game_version_id', '=', $versionId)
-            ->where('vdl.iso_code', '=', $language)
+        $dialogueTexts = DB::table('dialogue_lines as dl')
+            ->join('unique_dialogue_texts as udt', 'udt.id', '=', 'dl.text_id')
+            ->whereRaw('dl.version_ids @> ARRAY[?::integer]', [$versionId])
+            ->where('dl.iso_code', '=', $language)
             ->whereNotNull('udt.text_content')
             ->select('udt.text_content')
             ->pluck('text_content');

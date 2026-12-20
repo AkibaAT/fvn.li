@@ -257,7 +257,7 @@ class GamesDisplayController extends Controller
                 ->whereIn('id', $versionIds)
                 ->select('id')
                 ->selectRaw('EXISTS (SELECT 1 FROM version_file_categories WHERE version_file_categories.game_version_id = game_versions.id) as has_file_stats')
-                ->selectRaw('EXISTS (SELECT 1 FROM version_dialogue_lines WHERE version_dialogue_lines.game_version_id = game_versions.id) as has_dialogue_lines')
+                ->selectRaw('EXISTS (SELECT 1 FROM dialogue_lines WHERE dialogue_lines.game_id = game_versions.game_id AND dialogue_lines.version_ids @> ARRAY[game_versions.id::integer]) as has_dialogue_lines')
                 ->selectRaw("(game_versions.route_graph_data->>'graph_revision' = ?) as has_route_data", [(string) RouteGraphService::GRAPH_REVISION])
                 ->get();
 

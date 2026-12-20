@@ -33,13 +33,13 @@ class CharacterStatsCalculationService
 
     public function getVersionDataLevel(int $versionId): string
     {
-        $hasDialogueLines = DB::table('version_dialogue_lines')
-            ->where('game_version_id', $versionId)
+        $hasDialogueLines = DB::table('dialogue_lines')
+            ->whereRaw('version_ids @> ARRAY[?::integer]', [$versionId])
             ->exists();
 
         if ($hasDialogueLines) {
-            $hasTextDetails = DB::table('version_dialogue_lines')
-                ->where('game_version_id', $versionId)
+            $hasTextDetails = DB::table('dialogue_lines')
+                ->whereRaw('version_ids @> ARRAY[?::integer]', [$versionId])
                 ->whereNotNull('text_id')
                 ->exists();
 
@@ -100,7 +100,7 @@ class CharacterStatsCalculationService
     {
         Log::info("Calculating character stats for version {$versionId}");
 
-        $nullCharacterCount = DialogueLine::where('game_version_id', $versionId)
+        $nullCharacterCount = DialogueLine::forVersion($versionId)
             ->whereNull('character_id')
             ->count();
 
@@ -108,9 +108,9 @@ class CharacterStatsCalculationService
             Log::warning("Found {$nullCharacterCount} dialogue lines with null character_id for version {$versionId}. These will be skipped during stats calculation. Consider running fix:characters command to resolve this.");
         }
 
-        $dialogueStats = DialogueLine::where('game_version_id', $versionId)
+        $dialogueStats = DialogueLine::forVersion($versionId)
             ->whereNotNull('character_id')
-            ->join('unique_dialogue_texts', 'version_dialogue_lines.text_id', '=', 'unique_dialogue_texts.id')
+            ->join('unique_dialogue_texts', 'dialogue_lines.text_id', '=', 'unique_dialogue_texts.id')
             ->select('character_id', 'iso_code')
             ->selectRaw('COUNT(*) as blocks')
             ->selectRaw('SUM(
@@ -176,10 +176,10 @@ class CharacterStatsCalculationService
 
     public function calculateStatsForCharacter(int $versionId, int $characterId, string $isoCode): array
     {
-        $dialogueStats = DialogueLine::where('game_version_id', $versionId)
+        $dialogueStats = DialogueLine::forVersion($versionId)
             ->where('character_id', $characterId)
             ->where('iso_code', $isoCode)
-            ->join('unique_dialogue_texts', 'version_dialogue_lines.text_id', '=', 'unique_dialogue_texts.id')
+            ->join('unique_dialogue_texts', 'dialogue_lines.text_id', '=', 'unique_dialogue_texts.id')
             ->selectRaw('COUNT(*) as blocks')
             ->selectRaw('SUM(
                 CASE

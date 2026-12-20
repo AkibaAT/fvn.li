@@ -20,14 +20,15 @@ function wordFrequencyText(string $text): UniqueDialogueText
 
 function wordFrequencyLine(GameVersion $version, Character $character, string $text, string $isoCode = 'eng', int $line = 1): void
 {
-    DialogueLine::create([
-        'game_version_id' => $version->id,
+    DialogueLine::upsertVersionBatch((int) $version->game_id, (int) $version->id, [[
         'character_id' => $character->id,
         'iso_code' => $isoCode,
         'file_path' => 'script.rpy',
         'line_number' => $line,
         'text_id' => wordFrequencyText($text)->id,
-    ]);
+        'context' => null,
+        'occurrence' => 1,
+    ]]);
 }
 
 it('warns when no dialogue combinations match the requested criteria', function () {

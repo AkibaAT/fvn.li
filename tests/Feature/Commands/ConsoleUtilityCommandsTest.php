@@ -233,11 +233,11 @@ it('indexes dialogue texts with aggregated game version character and language m
         'text_hash' => md5('The searchable line.'),
     ]);
 
-    DialogueLine::factory()->for($version, 'gameVersion')->for($character)->create([
+    DialogueLine::factory()->forVersion($version)->for($character)->create([
         'text_id' => $text->id,
         'iso_code' => 'eng',
     ]);
-    DialogueLine::factory()->for($version, 'gameVersion')->for($character)->create([
+    DialogueLine::factory()->forVersion($version)->for($character)->create([
         'text_id' => $text->id,
         'iso_code' => 'deu',
     ]);

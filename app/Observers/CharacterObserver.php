@@ -50,10 +50,9 @@ class CharacterObserver
 
     private function gameIdsForCharacter(int $characterId): Collection
     {
-        return DB::table('version_dialogue_lines')
+        return DB::table('dialogue_lines')
             ->where('character_id', $characterId)
-            ->join('game_versions', 'version_dialogue_lines.game_version_id', '=', 'game_versions.id')
             ->distinct()
-            ->pluck('game_versions.game_id');
+            ->pluck('game_id');
     }
 }

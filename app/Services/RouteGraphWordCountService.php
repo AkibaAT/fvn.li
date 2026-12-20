@@ -19,14 +19,15 @@ class RouteGraphWordCountService
         $game = $version->game ?? $version->game()->first();
         $isoCode = $game?->source_language_id ?? 'eng';
 
-        $rows = DB::table('version_dialogue_lines')
-            ->join('unique_dialogue_texts', 'version_dialogue_lines.text_id', '=', 'unique_dialogue_texts.id')
-            ->where('version_dialogue_lines.game_version_id', $version->id)
-            ->where('version_dialogue_lines.iso_code', $isoCode)
-            ->whereNotNull('version_dialogue_lines.context')
-            ->groupBy('version_dialogue_lines.context')
+        $rows = DB::table('dialogue_lines')
+            ->join('unique_dialogue_texts', 'dialogue_lines.text_id', '=', 'unique_dialogue_texts.id')
+            ->where('dialogue_lines.game_id', $version->game_id)
+            ->whereRaw('dialogue_lines.version_ids @> ARRAY[?::integer]', [$version->id])
+            ->where('dialogue_lines.iso_code', $isoCode)
+            ->whereNotNull('dialogue_lines.context')
+            ->groupBy('dialogue_lines.context')
             ->select([
-                'version_dialogue_lines.context',
+                'dialogue_lines.context',
                 DB::raw("SUM(
                     CASE WHEN trim(unique_dialogue_texts.text_content) = '' THEN 0
                     ELSE array_length(string_to_array(trim(unique_dialogue_texts.text_content), ' '), 1)

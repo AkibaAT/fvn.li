@@ -42,14 +42,29 @@ function dialogueTextRecord(string $text): UniqueDialogueText
 
 function dialogueModelLine(GameVersion $version, ?Character $character, string $text, string $isoCode = 'eng', int $line = 1): DialogueLine
 {
-    return DialogueLine::create([
-        'game_version_id' => $version->id,
+    $textId = dialogueTextRecord($text)->id;
+    DialogueLine::upsertVersionBatch((int) $version->game_id, (int) $version->id, [[
         'character_id' => $character?->id,
         'iso_code' => $isoCode,
         'file_path' => 'script.rpy',
         'line_number' => $line,
-        'text_id' => dialogueTextRecord($text)->id,
-    ]);
+        'text_id' => $textId,
+        'context' => null,
+        'occurrence' => 1,
+    ]]);
+
+    return DialogueLine::where('game_id', $version->game_id)
+        ->where('occurrence_key', DialogueLine::computeOccurrenceKey(
+            (int) $version->game_id,
+            $character?->id,
+            $isoCode,
+            'script.rpy',
+            $line,
+            null,
+            (int) $textId,
+            1
+        ))
+        ->firstOrFail();
 }
 
 it('aggregates dialogue texts per game for search indexing', function () {

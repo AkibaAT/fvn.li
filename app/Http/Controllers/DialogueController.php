@@ -30,8 +30,9 @@ class DialogueController extends Controller
             $version = $game->gameVersions()
                 ->whereExists(function ($query) {
                     $query->select('id')
-                        ->from('version_dialogue_lines')
-                        ->whereColumn('version_dialogue_lines.game_version_id', 'game_versions.id')
+                        ->from('dialogue_lines')
+                        ->whereColumn('dialogue_lines.game_id', 'game_versions.game_id')
+                        ->whereRaw('dialogue_lines.version_ids @> ARRAY[game_versions.id::integer]')
                         ->limit(1);
                 })
                 ->orderByDesc('is_latest')
@@ -276,8 +277,9 @@ class DialogueController extends Controller
             ->where('gv.game_id', '=', $gameId)
             ->whereExists(function ($q) {
                 $q->select('id')
-                    ->from('version_dialogue_lines as vdl')
-                    ->whereColumn('vdl.game_version_id', 'gv.id')
+                    ->from('dialogue_lines as dl')
+                    ->whereColumn('dl.game_id', 'gv.game_id')
+                    ->whereRaw('dl.version_ids @> ARRAY[gv.id::integer]')
                     ->limit(1);
             })
             ->select('gv.id', 'gv.version', 'gv.published_at')
@@ -293,17 +295,20 @@ class DialogueController extends Controller
         // Languages available for this specific game - only show languages marked as available
         $languages = DB::table('iso_639_3_languages as l')
             ->whereExists(function ($q) use ($gameId, $versionId) {
-                $q->select('vdl.id')
-                    ->from('version_dialogue_lines as vdl')
-                    ->join('game_versions as gv', 'gv.id', '=', 'vdl.game_version_id')
+                $q->select('dl.id')
+                    ->from('dialogue_lines as dl')
+                    ->join('game_versions as gv', function ($join) {
+                        $join->on('gv.game_id', '=', 'dl.game_id')
+                            ->whereRaw('dl.version_ids @> ARRAY[gv.id::integer]');
+                    })
                     ->join('version_supported_languages as vsl', function ($join) {
                         $join->on('vsl.game_version_id', '=', 'gv.id')
-                            ->on('vsl.iso_code', '=', 'vdl.iso_code');
+                            ->on('vsl.iso_code', '=', 'dl.iso_code');
                     })
-                    ->where('gv.game_id', '=', $gameId)
+                    ->where('dl.game_id', '=', $gameId)
                     ->where('vsl.is_available', '=', true)
                     ->when($versionId, fn ($q) => $q->where('gv.id', '=', $versionId))
-                    ->whereColumn('vdl.iso_code', 'l.id')
+                    ->whereColumn('dl.iso_code', 'l.id')
                     ->limit(1);
             })
             ->orderBy('l.ref_name')
@@ -315,11 +320,12 @@ class DialogueController extends Controller
         $characters = collect();
         $contexts = collect();
         if ($versionId) {
-            $characters = DB::table('version_dialogue_lines as vdl')
-                ->join('characters as c', 'c.id', '=', 'vdl.character_id')
-                ->where('vdl.game_version_id', '=', $versionId)
+            $characters = DB::table('dialogue_lines as dl')
+                ->join('characters as c', 'c.id', '=', 'dl.character_id')
+                ->where('dl.game_id', '=', $gameId)
+                ->whereRaw('dl.version_ids @> ARRAY[?::integer]', [$versionId])
                 ->whereNotIn('c.character_id', ['narrator', 'menu_choice', 'alt'])
-                ->when($language, fn ($q) => $q->where('vdl.iso_code', '=', $language))
+                ->when($language, fn ($q) => $q->where('dl.iso_code', '=', $language))
                 ->select('c.id', 'c.character_id', 'c.display_names', 'c.display_name_corrections')
                 ->distinct()
                 ->get()
@@ -347,13 +353,14 @@ class DialogueController extends Controller
                 ->sortBy(fn ($character) => strtolower($character['name']), SORT_NATURAL)
                 ->values();
 
-            $contexts = DB::table('version_dialogue_lines as vdl')
-                ->where('vdl.game_version_id', '=', $versionId)
-                ->when($language, fn ($q) => $q->where('vdl.iso_code', '=', $language))
-                ->whereNotNull('vdl.context')
+            $contexts = DB::table('dialogue_lines as dl')
+                ->where('dl.game_id', '=', $gameId)
+                ->whereRaw('dl.version_ids @> ARRAY[?::integer]', [$versionId])
+                ->when($language, fn ($q) => $q->where('dl.iso_code', '=', $language))
+                ->whereNotNull('dl.context')
                 ->distinct()
-                ->orderBy('vdl.context')
-                ->pluck('vdl.context')
+                ->orderBy('dl.context')
+                ->pluck('dl.context')
                 ->values();
         }
 

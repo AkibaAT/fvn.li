@@ -249,7 +249,7 @@ class GameObserver
         }
 
         DB::table('version_word_frequencies')->whereIn('game_version_id', $versionIds)->delete();
-        DB::table('version_dialogue_lines')->whereIn('game_version_id', $versionIds)->delete();
+        DB::table('dialogue_lines')->where('game_id', $game->id)->delete();
         DB::table('version_character_stats')->whereIn('game_version_id', $versionIds)->delete();
         DB::table('version_language_stats')->whereIn('game_version_id', $versionIds)->delete();
         DB::table('version_file_categories')->whereIn('game_version_id', $versionIds)->delete();

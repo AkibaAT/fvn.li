@@ -21,7 +21,7 @@ beforeEach(function () {
     ]);
 
     $this->dialogue = DialogueLine::factory()
-        ->for($this->version, 'gameVersion')
+        ->forVersion($this->version)
         ->for($this->character)
         ->create([
             'text_id' => $this->uniqueText->id,
@@ -44,7 +44,8 @@ test('text content accessor returns null when no text relation', function () {
 
 test('text content mutator creates unique dialogue text', function () {
     $dialogue = new DialogueLine([
-        'game_version_id' => $this->version->id,
+        'game_id' => $this->game->id,
+        'version_ids' => [$this->version->id],
         'character_id' => $this->character->id,
         'iso_code' => 'eng',
     ]);
@@ -67,7 +68,8 @@ test('text content mutator reuses existing unique dialogue text', function () {
     ]);
 
     $dialogue = new DialogueLine([
-        'game_version_id' => $this->version->id,
+        'game_id' => $this->game->id,
+        'version_ids' => [$this->version->id],
         'character_id' => $this->character->id,
         'iso_code' => 'eng',
     ]);
@@ -79,8 +81,44 @@ test('text content mutator reuses existing unique dialogue text', function () {
 
 test('withTextContent scope includes text content in query', function () {
     $results = DialogueLine::withTextContent()
-        ->where('version_dialogue_lines.id', $this->dialogue->id)
+        ->where('dialogue_lines.id', $this->dialogue->id)
         ->first();
 
     expect($results->text_content)->toBe('Hello, this is a test dialogue line.');
+});
+
+test('deleting a game version strips its id from version_ids and prunes orphaned lines', function () {
+    $secondVersion = GameVersion::factory()->for($this->game)->create();
+
+    // Shared line across both versions
+    DialogueLine::upsertVersionBatch($this->game->id, $secondVersion->id, [[
+        'character_id' => $this->character->id,
+        'iso_code' => 'eng',
+        'file_path' => 'chapter1/intro.rpy',
+        'line_number' => 42,
+        'text_id' => $this->uniqueText->id,
+        'context' => 'main_story',
+        'occurrence' => 1,
+    ]]);
+
+    // Line exclusive to second version
+    $secondOnly = DialogueLine::factory()
+        ->forVersion($secondVersion)
+        ->for($this->character)
+        ->create([
+            'text_id' => $this->uniqueText->id,
+            'iso_code' => 'eng',
+            'file_path' => 'chapter2/new.rpy',
+            'line_number' => 99,
+            'context' => 'epilogue',
+        ]);
+
+    $this->dialogue->refresh();
+    expect($this->dialogue->version_ids)->toContain($this->version->id, $secondVersion->id);
+
+    $secondVersion->delete();
+
+    $this->dialogue->refresh();
+    expect($this->dialogue->version_ids)->toBe([$this->version->id])
+        ->and(DialogueLine::whereKey($secondOnly->id)->exists())->toBeFalse();
 });

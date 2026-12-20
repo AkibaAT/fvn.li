@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Character;
+use App\Models\DialogueLine;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\Language;
@@ -241,8 +242,8 @@ it('imports the source language once when a translation key resolves to the same
         ],
     ]), 'eng', $game);
 
-    expect(DB::table('version_dialogue_lines')->where('game_version_id', $version->id)->count())->toBe(1)
-        ->and(DB::table('version_dialogue_lines')->where('game_version_id', $version->id)->value('file_path'))->toBe('script.rpy')
+    expect(DialogueLine::forVersion($version->id)->count())->toBe(1)
+        ->and(DialogueLine::forVersion($version->id)->value('file_path'))->toBe('script.rpy')
         ->and($version->languageStats()->where('iso_code', 'eng')->value('blocks'))->toBe(1)
         ->and($version->languageStats()->where('iso_code', 'eng')->value('words'))->toBe(2)
         ->and($version->characterStats()->where('iso_code', 'eng')->value('blocks'))->toBe(1)

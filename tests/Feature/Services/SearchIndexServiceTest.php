@@ -71,7 +71,7 @@ it('includes dialogue rows in full reindex aggregate stats', function () {
         'text_hash' => md5('Full reindex dialogue.'),
     ]);
 
-    DialogueLine::factory()->for($version, 'gameVersion')->for($character)->create([
+    DialogueLine::factory()->forVersion($version)->for($character)->create([
         'text_id' => $text->id,
         'iso_code' => 'eng',
     ]);
@@ -101,11 +101,11 @@ it('reindexes dialogue texts for games with dialogue rows', function () {
         'text_hash' => md5('Index this line.'),
     ]);
 
-    DialogueLine::factory()->for($version, 'gameVersion')->for($character)->create([
+    DialogueLine::factory()->forVersion($version)->for($character)->create([
         'text_id' => $text->id,
         'iso_code' => 'eng',
     ]);
-    DialogueLine::factory()->for($version, 'gameVersion')->for($character)->create([
+    DialogueLine::factory()->forVersion($version)->for($character)->create([
         'text_id' => $text->id,
         'iso_code' => 'jpn',
     ]);

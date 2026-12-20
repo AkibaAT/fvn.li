@@ -101,15 +101,13 @@ class DialogueSearchService
         }
 
         $query = DialogueLine::whereIn('text_id', $textIds)
-            ->with(['gameVersion.game', 'gameVersion', 'text', 'character']);
+            ->with(['game', 'text', 'character']);
 
         if (! empty($filters['game_id'])) {
-            $query->whereHas('gameVersion', function ($q) use ($filters) {
-                $q->where('game_id', $filters['game_id']);
-            });
+            $query->where('dialogue_lines.game_id', (int) $filters['game_id']);
         }
         if (! empty($filters['version_id'])) {
-            $query->where('game_version_id', $filters['version_id']);
+            $query->forVersion((int) $filters['version_id']);
         }
         if (! empty($filters['language'])) {
             $query->where('iso_code', $filters['language']);
@@ -121,7 +119,7 @@ class DialogueSearchService
             $query->where('context', $filters['context']);
         }
         if (! empty($filters['game_names'])) {
-            $query->whereHas('gameVersion.game', function ($q) use ($filters) {
+            $query->whereHas('game', function ($q) use ($filters) {
                 $q->whereIn('name', (array) $filters['game_names']);
             });
         }
@@ -136,6 +134,47 @@ class DialogueSearchService
             ->orderBy('id')
             ->limit($perPage)
             ->get();
+
+        $requestedVersionId = ! empty($filters['version_id']) ? (int) $filters['version_id'] : null;
+        $versionIdsToHydrate = $requestedVersionId !== null
+            ? [$requestedVersionId]
+            : $dialogueLines->flatMap(fn (DialogueLine $line) => $line->version_ids)->unique()->values()->all();
+
+        $hydratedVersions = empty($versionIdsToHydrate)
+            ? collect()
+            : GameVersion::with('game')
+                ->whereIn('id', $versionIdsToHydrate)
+                ->orderByDesc('is_latest')
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->get()
+                ->keyBy('id');
+
+        $versionPriority = array_flip($hydratedVersions->keys()->all());
+
+        foreach ($dialogueLines as $line) {
+            $resolvedVersion = null;
+            if ($requestedVersionId !== null) {
+                $resolvedVersion = $hydratedVersions->get($requestedVersionId);
+            } else {
+                $bestPriority = PHP_INT_MAX;
+                foreach ($line->version_ids as $candidateId) {
+                    $priority = $versionPriority[$candidateId] ?? PHP_INT_MAX;
+                    if ($priority < $bestPriority) {
+                        $bestPriority = $priority;
+                        $resolvedVersion = $hydratedVersions->get($candidateId);
+                    }
+                }
+            }
+
+            if ($resolvedVersion) {
+                $line->setRelation('gameVersion', $resolvedVersion);
+                $line->setAttribute('game_version_id', $resolvedVersion->id);
+            } else {
+                $line->setRelation('gameVersion', null);
+                $line->setAttribute('game_version_id', null);
+            }
+        }
 
         $linesByTextId = $dialogueLines->groupBy('text_id');
 
@@ -178,56 +217,58 @@ class DialogueSearchService
         $minLength = $filters['min_length'] ?? 10; // Minimum text length to consider
         $minCount = $filters['min_count'] ?? 3;    // Minimum duplication count
 
+        $countExpr = ! empty($filters['version_id'])
+            ? 'COUNT(dialogue_lines.id)'
+            : 'SUM(cardinality(dialogue_lines.version_ids))';
+
         // Base query to get the most duplicated texts
         $query = DB::table('unique_dialogue_texts')
-            ->join('version_dialogue_lines', 'unique_dialogue_texts.id', '=', 'version_dialogue_lines.text_id')
-            ->join('game_versions', 'version_dialogue_lines.game_version_id', '=', 'game_versions.id')
+            ->join('dialogue_lines', 'unique_dialogue_texts.id', '=', 'dialogue_lines.text_id')
             ->select([
                 'unique_dialogue_texts.id as text_id',
                 'unique_dialogue_texts.text_content',
-                DB::raw('COUNT(version_dialogue_lines.id) as usage_count'),
+                DB::raw("{$countExpr} as usage_count"),
             ])
             ->whereRaw('LENGTH(unique_dialogue_texts.text_content) >= ?', [$minLength])
             ->groupBy('unique_dialogue_texts.id', 'unique_dialogue_texts.text_content')
-            ->having(DB::raw('COUNT(version_dialogue_lines.id)'), '>=', $minCount)
+            ->having(DB::raw($countExpr), '>=', $minCount)
             ->orderBy('usage_count', 'desc');
 
         if (! empty($filters['game_id'])) {
-            $query->where('game_versions.game_id', '=', $filters['game_id']);
+            $query->where('dialogue_lines.game_id', '=', (int) $filters['game_id']);
         }
 
         if (! empty($filters['version_id'])) {
-            $query->where('version_dialogue_lines.game_version_id', '=', $filters['version_id']);
+            $query->whereRaw('dialogue_lines.version_ids @> ARRAY[?::integer]', [(int) $filters['version_id']]);
         }
 
         if (! empty($filters['character_id'])) {
             $characterIds = $this->parseCharacterIds($filters['character_id']);
-            $query->join('characters', 'version_dialogue_lines.character_id', '=', 'characters.id')
+            $query->join('characters', 'dialogue_lines.character_id', '=', 'characters.id')
                 ->whereIn('characters.character_id', $characterIds);
         }
 
-        $query->where('version_dialogue_lines.iso_code', '=', $language);
+        $query->where('dialogue_lines.iso_code', '=', $language);
 
         $topDuplicates = $query->limit($limit)->get();
 
         // For each duplicate, get examples of its usage
         foreach ($topDuplicates as $duplicate) {
-            $examples = DB::table('version_dialogue_lines')
-                ->join('game_versions', 'version_dialogue_lines.game_version_id', '=', 'game_versions.id')
-                ->join('games', 'game_versions.game_id', '=', 'games.id')
-                ->leftJoin('characters', 'version_dialogue_lines.character_id', '=', 'characters.id')
+            $examples = DB::table('dialogue_lines')
+                ->join('games', 'dialogue_lines.game_id', '=', 'games.id')
+                ->leftJoin('characters', 'dialogue_lines.character_id', '=', 'characters.id')
                 ->select([
                     'games.name as game_name',
-                    'game_versions.version',
+                    DB::raw('(SELECT gv.version FROM game_versions gv WHERE gv.id = ANY(dialogue_lines.version_ids) ORDER BY gv.is_latest DESC, gv.published_at DESC NULLS LAST, gv.id DESC LIMIT 1) as version'),
                     'characters.character_id',
                     'characters.display_names',
-                    'version_dialogue_lines.iso_code',
-                    'version_dialogue_lines.context',
-                    'version_dialogue_lines.file_path',
-                    'version_dialogue_lines.line_number',
+                    'dialogue_lines.iso_code',
+                    'dialogue_lines.context',
+                    'dialogue_lines.file_path',
+                    'dialogue_lines.line_number',
                 ])
-                ->where('version_dialogue_lines.text_id', '=', $duplicate->text_id)
-                ->where('version_dialogue_lines.iso_code', '=', $language)
+                ->where('dialogue_lines.text_id', '=', $duplicate->text_id)
+                ->where('dialogue_lines.iso_code', '=', $language)
                 ->limit(5)
                 ->get();
 
@@ -268,9 +309,10 @@ class DialogueSearchService
                 ->sum('words');
 
             // Count unique characters (excluding narrator and menu_choice)
-            $uniqueCharacters = DB::table('version_dialogue_lines as vdl')
-                ->join('characters as c', 'c.id', '=', 'vdl.character_id')
-                ->where('vdl.game_version_id', $version->id)
+            $uniqueCharacters = DB::table('dialogue_lines as dl')
+                ->join('characters as c', 'c.id', '=', 'dl.character_id')
+                ->where('dl.game_id', $version->game_id)
+                ->whereRaw('dl.version_ids @> ARRAY[?::integer]', [$version->id])
                 ->whereNotIn('c.character_id', ['narrator', 'menu_choice'])
                 ->distinct('c.id')
                 ->count('c.id');
@@ -278,8 +320,9 @@ class DialogueSearchService
             $avgWordsPerLine = $totalLines > 0 ? round($totalWords / $totalLines, 1) : 0;
 
             // Language breakdown
-            $languageStats = DB::table('version_dialogue_lines')
-                ->where('game_version_id', $version->id)
+            $languageStats = DB::table('dialogue_lines')
+                ->where('game_id', $version->game_id)
+                ->whereRaw('version_ids @> ARRAY[?::integer]', [$version->id])
                 ->select([
                     'iso_code',
                     DB::raw('COUNT(*) as line_count'),
@@ -305,7 +348,9 @@ class DialogueSearchService
      */
     public function getGlobalStatistics(): array
     {
-        $totalLines = DialogueLine::count();
+        $totalLines = (int) (DB::table('dialogue_lines')
+            ->selectRaw('COALESCE(SUM(cardinality(version_ids)), 0) as total')
+            ->value('total') ?? 0);
         $uniqueTextsCount = DB::table('unique_dialogue_texts')->count();
 
         $totalTextSize = DB::table('unique_dialogue_texts')
@@ -330,10 +375,9 @@ class DialogueSearchService
         return [
             'total_lines' => $totalLines,
             'unique_texts' => $uniqueTextsCount,
-            'total_games_with_dialogue' => DB::table('version_dialogue_lines')
-                ->join('game_versions', 'version_dialogue_lines.game_version_id', '=', 'game_versions.id')
-                ->distinct('game_versions.game_id')
-                ->count('game_versions.game_id'),
+            'total_games_with_dialogue' => DB::table('dialogue_lines')
+                ->distinct('game_id')
+                ->count('game_id'),
             'duplication_ratio' => $duplicationRatio,
             'space_efficiency' => $spaceEfficiency,
             'estimated_raw_size_mb' => round($estimatedRawSize / (1024 * 1024), 2),
@@ -350,18 +394,17 @@ class DialogueSearchService
      */
     public function getGameDuplicationStats(int $limit = 20): Collection
     {
-        return DB::table('version_dialogue_lines as vdl')
-            ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
-            ->join('games as g', 'gv.game_id', '=', 'g.id')
+        return DB::table('dialogue_lines as dl')
+            ->join('games as g', 'dl.game_id', '=', 'g.id')
             ->select([
                 'g.id',
                 'g.name',
-                DB::raw('COUNT(vdl.id) as total_lines'),
-                DB::raw('COUNT(DISTINCT vdl.text_id) as unique_texts'),
-                DB::raw('COUNT(vdl.id) / COUNT(DISTINCT vdl.text_id) as duplication_ratio'),
+                DB::raw('SUM(cardinality(dl.version_ids))::bigint as total_lines'),
+                DB::raw('COUNT(DISTINCT dl.text_id) as unique_texts'),
+                DB::raw('SUM(cardinality(dl.version_ids)) / COUNT(DISTINCT dl.text_id) as duplication_ratio'),
             ])
             ->groupBy('g.id', 'g.name')
-            ->having(DB::raw('COUNT(vdl.id)'), '>', 100) // Only consider games with significant dialogue
+            ->having(DB::raw('SUM(cardinality(dl.version_ids))'), '>', 100) // Only consider games with significant dialogue
             ->orderBy('duplication_ratio', 'desc')
             ->limit($limit)
             ->get();

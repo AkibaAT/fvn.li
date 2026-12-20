@@ -37,10 +37,9 @@ class SearchIndexService
                 });
 
             // Reindex dialogue texts (per-game deduplication)
-            $gameIds = DB::table('version_dialogue_lines as vdl')
-                ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
+            $gameIds = DB::table('dialogue_lines')
                 ->distinct()
-                ->pluck('gv.game_id');
+                ->pluck('game_id');
 
             GameDialogueText::deleteAllSearchDocuments();
 
@@ -108,10 +107,9 @@ class SearchIndexService
         $stats = ['count' => 0, 'errors' => []];
 
         try {
-            $gameIds = DB::table('version_dialogue_lines as vdl')
-                ->join('game_versions as gv', 'vdl.game_version_id', '=', 'gv.id')
+            $gameIds = DB::table('dialogue_lines')
                 ->distinct()
-                ->pluck('gv.game_id');
+                ->pluck('game_id');
 
             GameDialogueText::deleteAllSearchDocuments();
 

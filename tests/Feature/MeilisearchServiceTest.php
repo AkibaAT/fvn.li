@@ -307,8 +307,7 @@ test('searches dialogue using the current game dialogue text index', function ()
         'text_content' => "Moonlight reveals {$token} archive clue.",
         'text_hash' => md5("Moonlight reveals {$token} archive clue."),
     ]);
-    $line = DialogueLine::factory()->create([
-        'game_version_id' => $version->id,
+    $line = DialogueLine::factory()->forVersion($version)->create([
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'text_id' => $text->id,

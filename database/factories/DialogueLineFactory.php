@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class DialogueLineFactory extends Factory
 {
+    private static int $sequenceCounter = 1;
+
     /**
      * Define the model's default state.
      *
@@ -40,22 +42,61 @@ class DialogueLineFactory extends Factory
             'What do you think we should do?',
         ];
 
+        $lineNumber = self::$sequenceCounter++;
+
         return [
-            'game_version_id' => GameVersion::factory(),
+            'game_id' => null,
+            'version_ids' => function (array $attributes): array {
+                if (! empty($attributes['game_id'])) {
+                    $version = GameVersion::factory()->create(['game_id' => $attributes['game_id']]);
+
+                    return [(int) $version->id];
+                }
+
+                $version = GameVersion::factory()->create();
+
+                return [(int) $version->id];
+            },
             'character_id' => Character::factory(),
             'iso_code' => fake()->randomElement($languageCodes),
             'file_path' => fake()->randomElement($filePaths),
-            'line_number' => fake()->numberBetween(1, 1000),
+            'line_number' => $lineNumber,
             'text_id' => function () use ($dialogueTexts) {
                 $text = fake()->randomElement($dialogueTexts);
 
-                return UniqueDialogueText::factory()->create([
-                    'text_content' => $text,
-                    'text_hash' => md5($text),
-                ])->id;
+                return UniqueDialogueText::firstOrCreate(
+                    ['text_hash' => md5($text)],
+                    ['text_content' => $text]
+                )->id;
             },
             'context' => fake()->optional()->word(),
+            'occurrence' => 1,
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterMaking(function (DialogueLine $line): void {
+            if (empty($line->game_id) && ! empty($line->version_ids)) {
+                $line->game_id = (int) GameVersion::whereKey($line->version_ids[0])->value('game_id');
+            }
+        });
+    }
+
+    /**
+     * Attach the dialogue line to one or more specific GameVersions.
+     */
+    public function forVersion(GameVersion $version, GameVersion ...$additionalVersions): static
+    {
+        $versionIds = array_map(
+            static fn (GameVersion $v): int => (int) $v->id,
+            [$version, ...$additionalVersions]
+        );
+
+        return $this->state([
+            'game_id' => (int) $version->game_id,
+            'version_ids' => $versionIds,
+        ]);
     }
 
     /**
@@ -85,10 +126,10 @@ class DialogueLineFactory extends Factory
     {
         return $this->state([
             'text_id' => function () use ($textContent) {
-                return UniqueDialogueText::factory()->create([
-                    'text_content' => $textContent,
-                    'text_hash' => md5($textContent),
-                ])->id;
+                return UniqueDialogueText::firstOrCreate(
+                    ['text_hash' => md5($textContent)],
+                    ['text_content' => $textContent]
+                )->id;
             },
         ]);
     }

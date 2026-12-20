@@ -100,25 +100,29 @@ class IndexDialogueTexts extends Command
     {
         $aggregated = DB::select('
             SELECT
-                vdl.text_id,
-                COUNT(DISTINCT gv.game_id) as games_count,
-                COUNT(vdl.id) as usage_count,
-                ARRAY_AGG(DISTINCT gv.game_id) as game_ids,
+                dl.text_id,
+                COUNT(DISTINCT dl.game_id) as games_count,
+                SUM(cardinality(dl.version_ids))::bigint as usage_count,
+                ARRAY_AGG(DISTINCT dl.game_id) as game_ids,
                 ARRAY_AGG(DISTINCT g.name) as game_names,
-                ARRAY_AGG(DISTINCT vdl.game_version_id) as version_ids,
-                ARRAY_AGG(DISTINCT vdl.character_id) as character_ids,
-                ARRAY_AGG(DISTINCT vdl.iso_code) as languages
-            FROM version_dialogue_lines vdl
-            JOIN game_versions gv ON vdl.game_version_id = gv.id
-            JOIN games g ON gv.game_id = g.id
-            WHERE vdl.text_id = ANY(?)
-            GROUP BY vdl.text_id
+                ARRAY(
+                    SELECT DISTINCT v_id
+                    FROM dialogue_lines dl2
+                    CROSS JOIN LATERAL unnest(dl2.version_ids) AS v_id
+                    WHERE dl2.text_id = dl.text_id
+                ) as version_ids,
+                ARRAY_AGG(DISTINCT dl.character_id) FILTER (WHERE dl.character_id IS NOT NULL) as character_ids,
+                ARRAY_AGG(DISTINCT dl.iso_code) as languages
+            FROM dialogue_lines dl
+            JOIN games g ON dl.game_id = g.id
+            WHERE dl.text_id = ANY(?)
+            GROUP BY dl.text_id
         ', ['{' . implode(',', $textIds) . '}']);
 
-        $characterNamesByText = DB::table('version_dialogue_lines as vdl')
-            ->join('characters as c', 'vdl.character_id', '=', 'c.id')
-            ->whereIn('vdl.text_id', $textIds)
-            ->select('vdl.text_id', 'c.display_names')
+        $characterNamesByText = DB::table('dialogue_lines as dl')
+            ->join('characters as c', 'dl.character_id', '=', 'c.id')
+            ->whereIn('dl.text_id', $textIds)
+            ->select('dl.text_id', 'c.display_names')
             ->get()
             ->groupBy('text_id')
             ->map(function ($group) {

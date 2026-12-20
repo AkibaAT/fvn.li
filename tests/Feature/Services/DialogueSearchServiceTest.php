@@ -49,8 +49,7 @@ function makeDialogueSearchFixture(): array
         'text_content' => 'Moonlight reveals the hidden archive clue.',
         'text_hash' => md5('Moonlight reveals the hidden archive clue.'),
     ]);
-    $line = DialogueLine::factory()->create([
-        'game_version_id' => $version->id,
+    $line = DialogueLine::factory()->forVersion($version)->create([
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'text_id' => $text->id,
@@ -146,8 +145,7 @@ it('searches meilisearch, preserves hit order, and attaches highlighted dialogue
 it('bounds expanded dialogue rows to the requested page size', function () {
     [$game, $version, $character, $text] = makeDialogueSearchFixture();
 
-    DialogueLine::factory()->count(5)->create([
-        'game_version_id' => $version->id,
+    DialogueLine::factory()->forVersion($version)->count(5)->create([
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'text_id' => $text->id,
@@ -221,8 +219,7 @@ it('reapplies character key filters when expanding meilisearch hits', function (
         'character_id' => 'blair',
         'display_names' => ['eng' => 'Blair'],
     ]);
-    DialogueLine::factory()->create([
-        'game_version_id' => $version->id,
+    DialogueLine::factory()->forVersion($version)->create([
         'character_id' => $otherCharacter->id,
         'iso_code' => 'eng',
         'text_id' => $text->id,
@@ -304,8 +301,7 @@ it('returns an empty paginator when meilisearch finds no dialogue hits', functio
 
 it('returns top duplicate dialogue with example context and display names', function () {
     [$game, $version, $character, $text] = makeDialogueSearchFixture();
-    DialogueLine::factory()->count(2)->create([
-        'game_version_id' => $version->id,
+    DialogueLine::factory()->forVersion($version)->count(2)->create([
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'text_id' => $text->id,
@@ -344,18 +340,16 @@ it('calculates version and global dialogue statistics', function () {
     $bulkLines = [];
     for ($i = 0; $i < 101; $i++) {
         $bulkLines[] = [
-            'game_version_id' => $version->id,
             'character_id' => $character->id,
             'iso_code' => 'eng',
             'file_path' => 'bulk.rpy',
             'line_number' => 1000 + $i,
             'text_id' => $text->id,
             'context' => 'bulk',
-            'created_at' => now(),
-            'updated_at' => now(),
+            'occurrence' => 1,
         ];
     }
-    DB::table('version_dialogue_lines')->insert($bulkLines);
+    DialogueLine::upsertVersionBatch($game->id, $version->id, $bulkLines);
 
     $service = app(DialogueSearchService::class);
     $versionStats = $service->getVersionStatistics($version);

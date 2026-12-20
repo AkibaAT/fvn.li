@@ -43,9 +43,11 @@ class CharacterVersionReferenceService
                         ->where('character_id', $character->id)
                         ->pluck('game_version_id');
 
-                    $versionIdsFromDialogue = DB::table('version_dialogue_lines')
+                    $versionIdsFromDialogue = DB::table('dialogue_lines')
                         ->where('character_id', $character->id)
-                        ->pluck('game_version_id');
+                        ->selectRaw('DISTINCT unnest(version_ids) as game_version_id')
+                        ->pluck('game_version_id')
+                        ->map(fn ($id) => (int) $id);
 
                     Log::info(sprintf(
                         'Character %d (%s) - Stats: %d versions, Dialogue: %d versions',

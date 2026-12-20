@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\DialogueLine;
 use App\Models\Game;
 use App\Models\GameDialogueText;
 use Illuminate\Support\Facades\DB;
@@ -65,46 +66,44 @@ it('indexes only the current dialogue version and keeps first seen metadata', fu
         'updated_at' => $now,
     ]);
 
-    DB::table('version_dialogue_lines')->insert([
+    DialogueLine::upsertVersionBatch($game->id, $oldVersionId, [
         [
-            'game_version_id' => $oldVersionId,
             'character_id' => $characterId,
             'iso_code' => 'eng',
             'file_path' => 'script.rpy',
             'line_number' => 10,
             'text_id' => $sharedTextId,
-            'created_at' => $now,
-            'updated_at' => $now,
+            'context' => null,
+            'occurrence' => 1,
         ],
         [
-            'game_version_id' => $oldVersionId,
             'character_id' => $characterId,
             'iso_code' => 'eng',
             'file_path' => 'script.rpy',
             'line_number' => 11,
             'text_id' => $oldOnlyTextId,
-            'created_at' => $now,
-            'updated_at' => $now,
+            'context' => null,
+            'occurrence' => 1,
         ],
+    ]);
+    DialogueLine::upsertVersionBatch($game->id, $latestVersionId, [
         [
-            'game_version_id' => $latestVersionId,
             'character_id' => $characterId,
             'iso_code' => 'eng',
             'file_path' => 'script.rpy',
             'line_number' => 20,
             'text_id' => $sharedTextId,
-            'created_at' => $now,
-            'updated_at' => $now,
+            'context' => null,
+            'occurrence' => 1,
         ],
         [
-            'game_version_id' => $latestVersionId,
             'character_id' => $characterId,
             'iso_code' => 'eng',
             'file_path' => 'script.rpy',
             'line_number' => 21,
             'text_id' => $newTextId,
-            'created_at' => $now,
-            'updated_at' => $now,
+            'context' => null,
+            'occurrence' => 1,
         ],
     ]);
 
@@ -145,16 +144,15 @@ it('syncs a newly indexed game without sending any deletion task to Meilisearch'
         'updated_at' => $now,
     ]);
 
-    DB::table('version_dialogue_lines')->insert([
-        'game_version_id' => $versionId,
+    DialogueLine::upsertVersionBatch($game->id, $versionId, [[
         'character_id' => null,
         'iso_code' => 'eng',
         'file_path' => 'script.rpy',
         'line_number' => 1,
         'text_id' => $textId,
-        'created_at' => $now,
-        'updated_at' => $now,
-    ]);
+        'context' => null,
+        'occurrence' => 1,
+    ]]);
 
     $index = Mockery::mock(Indexes::class);
     $index->shouldReceive('getDocuments')
@@ -221,38 +219,35 @@ it('deletes only stale dialogue document IDs by primary key instead of delete-by
         'updated_at' => $now,
     ]);
 
-    DB::table('version_dialogue_lines')->insert([
+    DialogueLine::upsertVersionBatch($game->id, $oldVersionId, [
         [
-            'game_version_id' => $oldVersionId,
             'character_id' => null,
             'iso_code' => 'eng',
             'file_path' => 'script.rpy',
             'line_number' => 1,
             'text_id' => $sharedTextId,
-            'created_at' => $now,
-            'updated_at' => $now,
+            'context' => null,
+            'occurrence' => 1,
         ],
         [
-            'game_version_id' => $oldVersionId,
             'character_id' => null,
             'iso_code' => 'eng',
             'file_path' => 'script.rpy',
             'line_number' => 2,
             'text_id' => $removedTextId,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ],
-        [
-            'game_version_id' => $latestVersionId,
-            'character_id' => null,
-            'iso_code' => 'eng',
-            'file_path' => 'script.rpy',
-            'line_number' => 1,
-            'text_id' => $sharedTextId,
-            'created_at' => $now,
-            'updated_at' => $now,
+            'context' => null,
+            'occurrence' => 1,
         ],
     ]);
+    DialogueLine::upsertVersionBatch($game->id, $latestVersionId, [[
+        'character_id' => null,
+        'iso_code' => 'eng',
+        'file_path' => 'script.rpy',
+        'line_number' => 1,
+        'text_id' => $sharedTextId,
+        'context' => null,
+        'occurrence' => 1,
+    ]]);
 
     $survivingDocId = $sharedTextId . '_' . $game->id . '_eng';
     $removedDocId = $removedTextId . '_' . $game->id . '_eng';

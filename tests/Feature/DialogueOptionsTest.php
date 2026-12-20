@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Character;
+use App\Models\DialogueLine;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\VersionSupportedLanguage;
@@ -93,16 +94,15 @@ function createDialogueCharacter(
         'updated_at' => now(),
     ]);
 
-    DB::table('version_dialogue_lines')->insert([
-        'game_version_id' => $versionId,
+    DialogueLine::create([
+        'game_id' => $gameId,
+        'version_ids' => [$versionId],
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'file_path' => 'script.rpy',
         'line_number' => $character->id,
         'text_id' => $textId,
         'context' => 'start',
-        'created_at' => now(),
-        'updated_at' => now(),
     ]);
 
     return $character;

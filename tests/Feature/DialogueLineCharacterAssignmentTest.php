@@ -56,7 +56,7 @@ test('it handles mixed character types correctly', function () {
         ->first();
     expect($narratorCharacter)->not->toBeNull();
 
-    $narratorLine = DialogueLine::where('game_version_id', $version->id)
+    $narratorLine = DialogueLine::forVersion($version->id)
         ->where('character_id', $narratorCharacter->id)
         ->first();
     expect($narratorLine)->not->toBeNull()
@@ -68,7 +68,7 @@ test('it handles mixed character types correctly', function () {
         ->first();
     expect($aliceCharacter)->not->toBeNull();
 
-    $aliceLine = DialogueLine::where('game_version_id', $version->id)
+    $aliceLine = DialogueLine::forVersion($version->id)
         ->where('character_id', $aliceCharacter->id)
         ->first();
     expect($aliceLine)->not->toBeNull()
@@ -80,13 +80,21 @@ test('it handles mixed character types correctly', function () {
         ->first();
     expect($menuChoiceCharacter)->not->toBeNull();
 
-    $menuChoiceLine = DialogueLine::where('game_version_id', $version->id)
+    $menuChoiceLine = DialogueLine::forVersion($version->id)
         ->where('character_id', $menuChoiceCharacter->id)
         ->first();
     expect($menuChoiceLine)->not->toBeNull()
         ->and($menuChoiceLine->text_content)->toBe('Say hello back');
 
     // Verify total count
-    $totalLines = DialogueLine::where('game_version_id', $version->id)->count();
+    $totalLines = DialogueLine::forVersion($version->id)->count();
     expect($totalLines)->toBe(3);
+
+    // Re-importing identical lines for a second version deduplicates into the same rows
+    $versionTwo = GameVersion::factory()->create(['game_id' => $game->id]);
+    $gameStatsService->saveVersionStats($versionTwo, $dialogueData);
+
+    expect(DialogueLine::where('game_id', $game->id)->count())->toBe(3)
+        ->and(DialogueLine::forVersion($version->id)->count())->toBe(3)
+        ->and(DialogueLine::forVersion($versionTwo->id)->count())->toBe(3);
 });

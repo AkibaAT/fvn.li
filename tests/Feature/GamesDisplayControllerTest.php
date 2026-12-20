@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Character;
+use App\Models\DialogueLine;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\Rater;
@@ -327,16 +328,15 @@ test('game show exposes rich version review progress analytics and recommendatio
         'created_at' => now(),
         'updated_at' => now(),
     ]);
-    DB::table('version_dialogue_lines')->insert([
-        'game_version_id' => $version->id,
+    DialogueLine::create([
+        'game_id' => $version->game_id,
+        'version_ids' => [$version->id],
         'character_id' => $character->id,
         'iso_code' => 'eng',
         'file_path' => 'script.rpy',
         'line_number' => 10,
         'text_id' => null,
         'context' => 'start',
-        'created_at' => now(),
-        'updated_at' => now(),
     ]);
     DB::table('version_route_labels')->insert([
         'game_version_id' => $version->id,
