@@ -3,7 +3,7 @@ name: Supply Chain Security
 on:
   pull_request:
     branches:
-      - development
+      - main
   workflow_dispatch:
 
 permissions:
