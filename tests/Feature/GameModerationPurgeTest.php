@@ -14,6 +14,9 @@ use App\Services\DenKitStashPersistenceService;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 use Meilisearch\Client;
+use Meilisearch\Contracts\DocumentsQuery;
+use Meilisearch\Contracts\DocumentsResults;
+use Meilisearch\Endpoints\Indexes;
 
 function contentRichGame(): Game
 {
@@ -57,8 +60,19 @@ it('purges stored content but keeps identity and reviews when a game is hidden b
     Storage::disk('public')->put("editor/{$game->id}/inline.png", 'x');
     Storage::disk('public')->put('thumbnails/1' . $game->id . '_other.webp', 'x');
     Storage::put("games/{$game->id}/1/build.zip", 'x');
+    $index = Mockery::mock(Indexes::class);
+    $index->shouldReceive('getDocuments')
+        ->once()
+        ->with(Mockery::on(fn (DocumentsQuery $query) => ($query->toArray()['filter'] ?? null) === ["game_id = {$game->id}"]))
+        ->andReturn(new DocumentsResults([
+            'results' => [['id' => "1_{$game->id}_eng"]],
+            'offset' => 0,
+            'limit' => 1000,
+            'total' => 1,
+        ]));
+    $index->shouldReceive('deleteDocuments')->once()->with(["1_{$game->id}_eng"]);
     $client = Mockery::mock(Client::class);
-    $client->shouldReceive('index->deleteDocuments')->once()->with(['filter' => "game_id = {$game->id}"]);
+    $client->shouldReceive('index')->with('game_dialogue_texts')->andReturn($index);
     app()->instance(Client::class, $client);
     $this->mock(DenKitStashPersistenceService::class)->shouldReceive('deleteTarget')->once()->with(Mockery::on(fn (Game $target) => $target->is($game)));
 

@@ -56,6 +56,7 @@ class Tag extends Model
     {
         return Cache::memo()->remember(self::popularCacheKey(), 3600, function () {
             $slugPlaceholders = implode(', ', array_fill(0, count(self::DISCLOSURE_SLUGS), '?'));
+
             return DB::table('game_tag')
                 ->join('tags', 'tags.id', '=', 'game_tag.tag_id')
                 ->select('game_tag.tag_id', DB::raw('COUNT(*) as games_count'))

@@ -385,9 +385,9 @@
                                 <div class="text-sm font-medium text-gray-900 dark:text-white">Queue Manual Update Announcement</div>
                                 <div class="grid gap-3 md:grid-cols-2">
                                     <div>
-                                        <label for={`ann-ch-${entry.id}`} class="block text-xs font-medium text-gray-700 dark:text-gray-300"
-                                            >Channel</label
-                                        >
+                                        <label for={`ann-ch-${entry.id}`} class="block text-xs font-medium text-gray-700 dark:text-gray-300">
+                                            Channel
+                                        </label>
                                         <div class="mt-1">
                                             <ChannelPicker
                                                 id={`ann-ch-${entry.id}`}
@@ -401,9 +401,9 @@
                                         </div>
                                     </div>
                                     <div>
-                                        <label for={`ann-title-${entry.id}`} class="block text-xs font-medium text-gray-700 dark:text-gray-300"
-                                            >Title</label
-                                        >
+                                        <label for={`ann-title-${entry.id}`} class="block text-xs font-medium text-gray-700 dark:text-gray-300">
+                                            Title
+                                        </label>
                                         <input
                                             id={`ann-title-${entry.id}`}
                                             type="text"
@@ -413,9 +413,9 @@
                                     </div>
                                 </div>
                                 <div>
-                                    <label for={`ann-desc-${entry.id}`} class="block text-xs font-medium text-gray-700 dark:text-gray-300"
-                                        >Announcement Description</label
-                                    >
+                                    <label for={`ann-desc-${entry.id}`} class="block text-xs font-medium text-gray-700 dark:text-gray-300">
+                                        Announcement Description
+                                    </label>
                                     <textarea
                                         id={`ann-desc-${entry.id}`}
                                         rows="2"
@@ -426,8 +426,9 @@
                                 </div>
                                 <div class="flex justify-end gap-2">
                                     <Button type="button" variant="outline" size="sm" onclick={() => (announcingId = null)}>Cancel</Button>
-                                    <Button type="button" size="sm" disabled={saving} onclick={() => submitAnnounce(entry)}>Queue Announcement</Button
-                                    >
+                                    <Button type="button" size="sm" disabled={saving} onclick={() => submitAnnounce(entry)}>
+                                        Queue Announcement
+                                    </Button>
                                 </div>
                             </div>
                         {/if}
