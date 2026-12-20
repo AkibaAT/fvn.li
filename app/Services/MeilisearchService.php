@@ -226,7 +226,7 @@ class MeilisearchService
         ];
     }
 
-    private function searchGamesFromDatabase(
+    public function searchGamesFromDatabase(
         string $query,
         array $filters,
         int $perPage,

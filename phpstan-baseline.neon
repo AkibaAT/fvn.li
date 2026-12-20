@@ -307,19 +307,7 @@ parameters:
 			path: app/Http/Controllers/Api/DiscordNotificationHistoryController.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getStatsForLanguage\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/Api/DiscordNotificationsController.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getThumbnailUrl\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/Api/DiscordNotificationsController.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:userProgress\(\)\.$#'
 			identifier: method.notFound
 			count: 1
 			path: app/Http/Controllers/Api/DiscordNotificationsController.php
@@ -349,6 +337,48 @@ parameters:
 			path: app/Http/Controllers/Api/GameReviewsController.php
 
 		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:inDisplayOrder\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/ListController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\V1\\ListController\:\:owned\(\) should return App\\Models\\VnList but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/ListController.php
+
+		-
+			message: '#^Parameter \#2 \$entry of method App\\Models\\VnList\:\:addGame\(\) expects App\\Models\\VnListEntry\|null, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/ListController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany\:\:visible\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/PreferenceController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>excluded_tags" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/V1/PreferenceController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>preferred_languages" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/V1/PreferenceController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:visible\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TrackingController.php
+
+		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:markDiscordUnverified\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -373,12 +403,6 @@ parameters:
 			path: app/Http/Controllers/Dashboard/NotificationHealthController.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:entries\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/Dashboard/UserAccountController.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getThumbnailUrl\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -401,6 +425,12 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Http/Controllers/DashboardController.php
+
+		-
+			message: '#^Call to an undefined method Symfony\\Component\\HttpFoundation\\Response\:\:header\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/DeveloperPortalController.php
 
 		-
 			message: '#^Comparison operation "\>" between int\<1, 100\> and 0 is always true\.$#'
@@ -445,6 +475,18 @@ parameters:
 			path: app/Http/Controllers/DiscordCustomEntryController.php
 
 		-
+			message: '#^Call to an undefined method Illuminate\\Contracts\\Pagination\\LengthAwarePaginator\:\:withPath\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Games/GameTagsController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>optimized_thumbnail_url" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Games/GameTagsController.php
+
+		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:assignAuthorUser\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -487,32 +529,14 @@ parameters:
 			path: app/Http/Controllers/Games/GamesSearchController.php
 
 		-
-			message: '#^Variable \$searchQuery might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: app/Http/Controllers/Games/GamesSearchController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\GameVersion\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Games/GamesVersionController.php
-
-		-
 			message: '#^Parameter \#2 \$versions of method App\\Services\\DenKitStashPersistenceService\:\:persistedArchiveAvailability\(\) expects iterable\<App\\Models\\GameVersion\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Games/GamesVersionController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int, version\: mixed, published_at\: mixed\}, Closure\(App\\Models\\GameVersion\)\: array\{id\: int, version\: mixed, published_at\: mixed\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Games/RouteMapController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\GameVersion\)\: bool given\.$#'
-			identifier: argument.type
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany\:\:withCurrentRouteGraph\(\)\.$#'
+			identifier: method.notFound
 			count: 1
 			path: app/Http/Controllers/Games/RouteMapController.php
 
@@ -527,12 +551,6 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: app/Http/Controllers/Games/RouteMapController.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Support\\Collection\<\(int\|string\), mixed\>\:\:load\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Http/Controllers/HomeController.php
 
 		-
 			message: '#^Called ''pluck'' on Laravel collection, but could have been retrieved as a query\.$#'
@@ -595,22 +613,208 @@ parameters:
 			path: app/Http/Controllers/UserPreferencesController.php
 
 		-
-			message: '#^Right side of \|\| is always false\.$#'
-			identifier: booleanOr.rightAlwaysFalse
-			count: 1
-			path: app/Http/Controllers/VnLists/VnListCrudController.php
-
-		-
-			message: '#^Parameter \#2 \$values of method Symfony\\Component\\HttpFoundation\\ResponseHeaderBag\:\:set\(\) expects array\<string\>\|string\|null, int\<0, max\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Middleware/PerformanceMonitoring.php
-
-		-
 			message: '#^Instanceof between Laravel\\Sanctum\\PersonalAccessToken and Laravel\\Sanctum\\TransientToken will always evaluate to false\.$#'
 			identifier: instanceof.alwaysFalse
 			count: 1
 			path: app/Http/Middleware/RequireSanctumTokenAbility.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$delisted_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$delisted_reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$has_demo\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$is_nsfw\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$is_paid\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$itch_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$platform\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$slug\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\GameResource\:\:\$steam_app_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/GameResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListEntryResource\:\:\$game\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListEntryResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListEntryResource\:\:\$game_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListEntryResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListEntryResource\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListEntryResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListEntryResource\:\:\$private_notes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListEntryResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListEntryResource\:\:\$sort_order\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListEntryResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListEntryResource\:\:\$vn_list_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListEntryResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListResource\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListResource\:\:\$entries_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListResource\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListResource\:\:\$is_default\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListResource\:\:\$is_public\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListResource\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\ListResource\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/ListResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$completed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$game\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$game_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$game_version_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$is_receiving_updates\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$personal_notes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$started_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UserApi\\TrackingResource\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UserApi/TrackingResource.php
 
 		-
 			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
@@ -619,28 +823,10 @@ parameters:
 			path: app/Jobs/ProcessAuditLog.php
 
 		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\AdditionRequest\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/AdditionRequest.php
-
-		-
 			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Models/AdditionRequest.php
-
-		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\BugReport\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/BugReport.php
-
-		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\BugReportComment\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/BugReportComment.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>is_android" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
@@ -733,21 +919,9 @@ parameters:
 			path: app/Models/GameDialogueText.php
 
 		-
-			message: '#^Unsafe call to private method App\\Models\\GameDialogueText\:\:characterNameMapForGame\(\) through static\:\:\.$#'
-			identifier: staticClassAccess.privateMethod
-			count: 1
-			path: app/Models/GameDialogueText.php
-
-		-
-			message: '#^Unsafe call to private method App\\Models\\GameDialogueText\:\:forGameSql\(\) through static\:\:\.$#'
-			identifier: staticClassAccess.privateMethod
-			count: 1
-			path: app/Models/GameDialogueText.php
-
-		-
 			message: '#^Unsafe call to private method App\\Models\\GameDialogueText\:\:indexSearchDocumentBatch\(\) through static\:\:\.$#'
 			identifier: staticClassAccess.privateMethod
-			count: 4
+			count: 2
 			path: app/Models/GameDialogueText.php
 
 		-
@@ -775,112 +949,22 @@ parameters:
 			path: app/Models/GameVersion.php
 
 		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\NotificationHistory\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/NotificationHistory.php
-
-		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/User.php
-
-		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$hidden is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$hidden\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/User.php
-
-		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\UserGameProgress\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/UserGameProgress.php
-
-		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\VnList\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/VnList.php
-
-		-
-			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\VnListEntry\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
-			identifier: property.phpDocType
-			count: 1
-			path: app/Models/VnListEntry.php
-
-		-
-			message: '#^Property App\\Providers\\EventServiceProvider\:\:\$listen \(array\<class\-string, array\<int, class\-string\>\>\) does not accept default value of type array\<string, list\<string\>\>\.$#'
-			identifier: property.defaultValue
-			count: 1
-			path: app/Providers/EventServiceProvider.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Parameter \#1 \$game of method App\\Services\\AndroidBuildArchiveResolver\:\:resolve\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:each\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: mixed, Closure\(App\\Models\\VnList\)\: void given\.$#'
 			identifier: argument.type
 			count: 1
-			path: app/Services/AndroidBuildService.php
+			path: app/Observers/UserObserver.php
 
 		-
-			message: '#^Parameter \#1 \$game of method App\\Services\\AndroidBuildService\:\:getOrCreateKeystore\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:games\(\)\.$#'
+			identifier: method.notFound
 			count: 1
-			path: app/Services/AndroidBuildService.php
+			path: app/Services/AccountMergeService.php
 
 		-
-			message: '#^Parameter \#2 \$game of method App\\Services\\AndroidBuildService\:\:buildAndroidApk\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:user\(\)\.$#'
+			identifier: method.notFound
 			count: 1
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Parameter \#2 \$game of method App\\Services\\AndroidBuildService\:\:storeApk\(\) expects App\\Models\\Game, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Parameter \#2 \$version of method App\\Services\\AndroidBuildArchiveResolver\:\:resolve\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Parameter \#2 \$version of method App\\Services\\AndroidBuildService\:\:isEligibleForAndroidBuild\(\) expects App\\Models\\GameVersion\|null, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Parameter \#3 \$version of method App\\Services\\AndroidBuildService\:\:buildAndroidApk\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Parameter \#3 \$version of method App\\Services\\AndroidBuildService\:\:storeApk\(\) expects App\\Models\\GameVersion, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Property App\\Services\\AndroidBuildService\:\:\$archiveService is never read, only written\.$#'
-			identifier: property.onlyWritten
-			count: 1
-			path: app/Services/AndroidBuildService.php
-
-		-
-			message: '#^Parameter \#2 \$contents of static method Illuminate\\Support\\Facades\\File\:\:put\(\) expects string, Intervention\\Image\\Interfaces\\EncodedImageInterface given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/AndroidIconService.php
+			path: app/Services/AccountMergeService.php
 
 		-
 			message: '#^Strict comparison using \=\=\= between non\-empty\-array\<string, string\> and array\{\} will always evaluate to false\.$#'
@@ -1153,12 +1237,6 @@ parameters:
 			path: app/Services/GameArchiveOptimizationService.php
 
 		-
-			message: '#^Method App\\Services\\GameArchiveService\:\:downloadAndProcessToTemp\(\) should return array\{temp_path\: string, temp_dir\: string, stats\: array\|null, filename\: string, upload_id\: int\} but returns array\{temp_path\: string, temp_dir\: string, stats\: App\\Support\\Stats\\StatsPayload\|null, filename\: string, upload_id\: int\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Services/GameArchiveService.php
-
-		-
 			message: '#^Right side of && is always true\.$#'
 			identifier: booleanAnd.rightAlwaysTrue
 			count: 1
@@ -1183,7 +1261,7 @@ parameters:
 			path: app/Services/GameDataSyncService.php
 
 		-
-			message: '#^Offset ''temp_dir'' on array\{temp_path\: string, temp_dir\: string, stats\: array\|null, filename\: string, upload_id\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			message: '#^Offset ''temp_dir'' on array\{temp_path\: string, temp_dir\: string, stats\: App\\Support\\Stats\\StatsPayload\|null, filename\: string, upload_id\: int\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 2
 			path: app/Services/GameDataSyncService.php
@@ -1225,6 +1303,12 @@ parameters:
 			path: app/Services/GameDataSyncService.php
 
 		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 2
+			path: app/Services/GameDataSyncService.php
+
+		-
 			message: '#^Variable \$existingVersion might not be defined\.$#'
 			identifier: variable.undefined
 			count: 5
@@ -1235,12 +1319,6 @@ parameters:
 			identifier: greater.alwaysTrue
 			count: 1
 			path: app/Services/GameJamScrapeService.php
-
-		-
-			message: '#^Parameter \#2 \$default of method Illuminate\\Http\\Request\:\:boolean\(\) expects bool, null given\.$#'
-			identifier: argument.type
-			count: 3
-			path: app/Services/GameSearchFilterService.php
 
 		-
 			message: '#^Parameter \#2 \$game of method App\\Services\\GameStatsRouteGraphPersister\:\:mapTranslationKeys\(\) expects App\\Models\\Game\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
@@ -1297,38 +1375,38 @@ parameters:
 			path: app/Services/GamesSearchMetaBuilder.php
 
 		-
+			message: '#^Cannot access property \$tags on class\-string\|object\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Services/GamesSearchResultHydrator.php
+
+		-
+			message: '#^Cannot call method relationLoaded\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/GamesSearchResultHydrator.php
+
+		-
+			message: '#^Cannot call method setRelation\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/GamesSearchResultHydrator.php
+
+		-
+			message: '#^Method App\\Services\\GamesSearchResultHydrator\:\:privateTagsByGame\(\) should return Illuminate\\Support\\Collection\<int, array\<int, array\{id\: int, name\: string\}\>\> but returns Illuminate\\Support\\Collection\<\(int\|string\), array\<int, array\{id\: mixed, name\: mixed\}\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/GamesSearchResultHydrator.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>ref_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/GamesSearchResultHydrator.php
+
+		-
 			message: '#^Call to function method_exists\(\) with Sabberworm\\CSS\\Value\\RuleValueList and ''render'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
-			count: 1
-			path: app/Services/ItchCssProcessor.php
-
-		-
-			message: '#^Instanceof between Sabberworm\\CSS\\CSSList\\CSSListItem and Sabberworm\\CSS\\CSSList\\KeyFrame will always evaluate to false\.$#'
-			identifier: instanceof.alwaysFalse
-			count: 1
-			path: app/Services/ItchCssProcessor.php
-
-		-
-			message: '#^Instanceof between Sabberworm\\CSS\\Property\\Declaration and Sabberworm\\CSS\\Property\\Declaration will always evaluate to true\.$#'
-			identifier: instanceof.alwaysTrue
-			count: 1
-			path: app/Services/ItchCssProcessor.php
-
-		-
-			message: '#^Instanceof between Sabberworm\\CSS\\Property\\Selector and Sabberworm\\CSS\\Property\\Selector will always evaluate to true\.$#'
-			identifier: instanceof.alwaysTrue
-			count: 2
-			path: app/Services/ItchCssProcessor.php
-
-		-
-			message: '#^Instanceof between Sabberworm\\CSS\\RuleSet\\DeclarationBlock and Sabberworm\\CSS\\RuleSet\\RuleSet will always evaluate to false\.$#'
-			identifier: instanceof.alwaysFalse
-			count: 1
-			path: app/Services/ItchCssProcessor.php
-
-		-
-			message: '#^Result of && is always false\.$#'
-			identifier: booleanAnd.alwaysFalse
 			count: 1
 			path: app/Services/ItchCssProcessor.php
 
@@ -1399,6 +1477,42 @@ parameters:
 			path: app/Services/MultiServerNotificationService.php
 
 		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:visible\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/PrivateTagService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany\:\:visible\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/PrivateTagService.php
+
+		-
+			message: '#^Method App\\Services\\PrivateTagService\:\:all\(\) should return Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\PrivateTag\> but returns Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/PrivateTagService.php
+
+		-
+			message: '#^Method App\\Services\\PrivateTagService\:\:create\(\) should return App\\Models\\PrivateTag but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/PrivateTagService.php
+
+		-
+			message: '#^Method App\\Services\\PrivateTagService\:\:forGame\(\) should return Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\PrivateTag\> but returns Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/PrivateTagService.php
+
+		-
+			message: '#^Method App\\Services\\PrivateTagService\:\:owned\(\) should return App\\Models\\PrivateTag but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/PrivateTagService.php
+
+		-
 			message: '#^Strict comparison using \=\=\= between int\<1, max\> and 0 will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 1
@@ -1447,6 +1561,18 @@ parameters:
 			path: app/Services/SteamDataSyncService.php
 
 		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:addGame\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/VnListService.php
+
+		-
+			message: '#^Method App\\Services\\VnListService\:\:create\(\) should return App\\Models\\VnList but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/VnListService.php
+
+		-
 			message: '#^Call to function is_array\(\) with Illuminate\\Contracts\\Foundation\\Application will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 2
@@ -1483,16 +1609,10 @@ parameters:
 			path: app/Support/Diagnostics/DiagnosticLogManager.php
 
 		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
+			message: '#^Trait App\\Traits\\HandlesLocalImages is used zero times and is not analysed\.$#'
+			identifier: trait.unused
 			count: 1
-			path: app/Support/Stats/ArrayStatsPayload.php
-
-		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
-			count: 1
-			path: app/Support/Stats/NdjsonStatsPayload.php
+			path: app/Traits/HandlesLocalImages.php
 
 		-
 			message: '#^Offset 2 on array\{non\-empty\-string, non\-empty\-string, string\} on left side of \?\? always exists and is not nullable\.$#'

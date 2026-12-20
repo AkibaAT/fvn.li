@@ -166,6 +166,7 @@ class Game extends Model
     // Tags should be explicitly loaded only where needed (game detail, games list)
 
     protected $appends = ['current_price', 'original_price', 'discount_percentage', 'formatted_current_price', 'formatted_original_price', 'best_price_platform', 'optimized_thumbnail_url', 'primary_url', 'store_platforms', 'store_links', 'effective_name'];
+
     /**
      * Boot the model - add validation for platform field
      */

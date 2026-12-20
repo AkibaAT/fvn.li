@@ -86,7 +86,7 @@ describe('Discord server configuration', function () {
         expect($server->fresh('config')->isConfigured())->toBeTrue()
             ->and($server->fresh('config')->resolveNotificationChannelId())->toBe('ch-news');
 
-        Sanctum::actingAs($admin);
+        Sanctum::actingAs($admin, ['discord-admin']);
         $this->postJson("/api/discord-servers/{$server->id}/test-notification")
             ->assertCreated()
             ->assertJsonPath('notification.channel_id', 'ch-news');

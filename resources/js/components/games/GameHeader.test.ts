@@ -44,7 +44,9 @@ describe('GameHeader', () => {
                 },
                 isAuthenticated: false,
                 currentThumbnail: null,
-                activePlatforms: { windows: true },
+                activePlatforms: { windows: true, linux: false, mac: false, android: false, web: false },
+                supportedLanguages: [],
+                facts: [],
                 editPermissions: { canEdit: false, hasCustomPage: false, isOwner: false, isAdmin: false },
                 previewingVisitorView: false,
                 visitorName: 'Dual Store VN',
@@ -63,7 +65,8 @@ describe('GameHeader', () => {
 
         expect(steamLink.getAttribute('href')).toContain(encodeURIComponent('https://store.steampowered.com/app/123456/Dual_Store_VN/'));
         expect(itchLink.getAttribute('href')).toContain(encodeURIComponent('https://creator.itch.io/dual-store-vn'));
-        expect(screen.getByText('Sale -25% on itch.io')).toBeTruthy();
+        expect(screen.getByText('(-25%)')).toBeTruthy();
+        expect(screen.getByText('on itch.io')).toBeTruthy();
         expect(screen.getByText('$11.24')).toBeTruthy();
     });
 });

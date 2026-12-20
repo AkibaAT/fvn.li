@@ -398,7 +398,6 @@ class GameMergeService
 
         $this->mergeUniqueByColumn('characters', 'character_id', $targetId, $sourceId);
         $this->mergeUniqueByColumn('language_mappings', 'game_language_key', $targetId, $sourceId);
-        DB::table('android_builds')->where('game_id', $sourceId)->update(['game_id' => $targetId]);
 
         return $moved;
     }

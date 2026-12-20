@@ -53,7 +53,8 @@
         $derived(props);
 
     const storePlatforms = $derived.by(() => {
-        const raw = Array.isArray(game.store_platforms) && game.store_platforms.length > 0 ? game.store_platforms : storePlatform ? [storePlatform] : [];
+        const raw =
+            Array.isArray(game.store_platforms) && game.store_platforms.length > 0 ? game.store_platforms : storePlatform ? [storePlatform] : [];
         const resolved = raw.filter((p): p is 'itch_io' | 'steam' | 'other' => p === 'itch_io' || p === 'steam' || p === 'other');
 
         return Array.from(new Set(resolved));
