@@ -284,7 +284,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 30s
+      start_period: 5m
     networks:
       - fvnli
     ports:
@@ -296,7 +296,7 @@ services:
       - MEILI_LOG_LEVEL=INFO
       - MEILI_MAX_INDEXING_MEMORY=2GB
       - MEILI_MAX_INDEXING_THREADS=2
-      - MEILI_EXPERIMENTAL_DUMPLESS_UPGRADE=true
+      - MEILI_UPGRADE_DB=true
     volumes:
       - meilisearch:/meili_data
     deploy:
