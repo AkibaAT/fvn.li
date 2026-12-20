@@ -2,7 +2,7 @@
 
 services:
   meilisearch:
-    image: getmeili/meilisearch:v1.59.0@sha256:159db8c7967f7443f7f4b73fe0382e31cbdc27727641d9867d246c71685ad0e5
+    image: getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
     restart: unless-stopped
     command: meilisearch --upgrade-db
     container_name: ddev-${DDEV_SITENAME}-meilisearch
