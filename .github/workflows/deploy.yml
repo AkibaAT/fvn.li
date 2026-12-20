@@ -35,6 +35,16 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Require pinned GitHub Actions
+        run: scripts/check-github-actions-pinned.sh
+
+      - name: Require registry-based JS dependencies
+        run: scripts/check-js-dependency-sources.py
+
+      - name: Audit social image generator dependencies
+        working-directory: docker/social-images
+        run: npm audit --audit-level=high --omit=dev
+
       - name: Setup DDEV
         run: |
           sudo install -m 0755 -d /etc/apt/keyrings
