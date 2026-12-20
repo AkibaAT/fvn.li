@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - development
-      - production
     paths-ignore:
       - '**.md'
   workflow_dispatch:
@@ -132,7 +131,7 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    environment: ${{ github.ref_name == 'production' && 'production' || 'development' }}
+    environment: production
     permissions:
       actions: read
       contents: read
@@ -151,10 +150,8 @@ jobs:
           REF_NAME="${{ github.ref_name }}"
           echo "REF_NAME=$REF_NAME" >> $GITHUB_ENV
 
-          if [[ "$REF_NAME" == "production" ]]; then
+          if [[ "$REF_NAME" == "development" ]]; then
             echo "DEPLOY_PATH=${{ secrets.PROD_DEPLOY_PATH }}" >> $GITHUB_ENV
-          elif [[ "$REF_NAME" == "development" ]]; then
-            echo "DEPLOY_PATH=${{ secrets.DEV_DEPLOY_PATH }}" >> $GITHUB_ENV
           else
             echo "No deployment configured for branch $REF_NAME"
             exit 0
