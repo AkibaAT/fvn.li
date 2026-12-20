@@ -108,6 +108,74 @@ it('cleans audit logs when forced and handles empty scoped cleanup', function ()
         ->assertExitCode(0);
 });
 
+it('prunes old command audit logs and excluded model logs while preserving web logs', function () {
+    config([
+        'audit.retention.enabled' => true,
+        'audit.retention.command_retention_days' => 30,
+        'audit.exclude_models' => ['App\Models\ImportState'],
+    ]);
+
+    $oldCommandLog = auditMaintenanceLog([
+        'source' => ChangeLog::SOURCE_COMMAND,
+        'entity_type' => Game::class,
+        'timestamp' => now()->subDays(45),
+    ]);
+    $recentCommandLog = auditMaintenanceLog([
+        'source' => ChangeLog::SOURCE_COMMAND,
+        'entity_type' => Game::class,
+        'timestamp' => now()->subDays(5),
+    ]);
+    $excludedModelLog = auditMaintenanceLog([
+        'source' => ChangeLog::SOURCE_COMMAND,
+        'entity_type' => 'App\Models\ImportState',
+        'timestamp' => now()->subDays(2),
+    ]);
+    $oldWebLog = auditMaintenanceLog([
+        'source' => ChangeLog::SOURCE_WEB,
+        'entity_type' => Game::class,
+        'timestamp' => now()->subDays(45),
+    ]);
+
+    $this->artisan('audit:cleanup', ['--command-only' => true, '--force' => true])
+        ->assertExitCode(0);
+
+    expect(ChangeLog::whereKey($oldCommandLog->id)->exists())->toBeFalse()
+        ->and(ChangeLog::whereKey($recentCommandLog->id)->exists())->toBeTrue()
+        ->and(ChangeLog::whereKey($oldWebLog->id)->exists())->toBeTrue();
+
+    $this->artisan('audit:cleanup', ['--excluded-only' => true, '--force' => true])
+        ->assertExitCode(0);
+
+    expect(ChangeLog::whereKey($excludedModelLog->id)->exists())->toBeFalse()
+        ->and(ChangeLog::whereKey($recentCommandLog->id)->exists())->toBeTrue();
+});
+
+it('skips audit logging for commands listed in exclude_commands', function () {
+    config([
+        'audit.enabled' => true,
+        'audit.async' => false,
+        'audit.exclude_commands' => ['ratings:import'],
+    ]);
+
+    $originalArgv = $_SERVER['argv'] ?? [];
+
+    try {
+        $_SERVER['argv'] = ['artisan', 'ratings:import'];
+        $skippedGame = Game::factory()->create();
+
+        expect(ChangeLog::where('entity_type', Game::class)->where('entity_id', $skippedGame->id)->exists())
+            ->toBeFalse();
+
+        $_SERVER['argv'] = ['artisan', 'games:merge'];
+        $auditedGame = Game::factory()->create();
+
+        expect(ChangeLog::where('entity_type', Game::class)->where('entity_id', $auditedGame->id)->exists())
+            ->toBeTrue();
+    } finally {
+        $_SERVER['argv'] = $originalArgv;
+    }
+});
+
 it('validates and dry-runs click statistic ip anonymization', function () {
     auditMaintenanceClickStat(['ip_address' => '198.51.100.23']);
     auditMaintenanceClickStat(['ip_address' => '127.0.0.1']);

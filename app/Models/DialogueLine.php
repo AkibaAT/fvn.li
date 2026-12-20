@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\DB;
 
 class DialogueLine extends Model
 {
@@ -73,69 +72,5 @@ class DialogueLine extends Model
                 'version_dialogue_lines.*',
                 'unique_dialogue_texts.text_content',
             ]);
-    }
-
-    /**
-     * Scope query to search dialogue by text content.
-     */
-    public function scopeSearch(Builder $query, string $searchTerm, ?string $language = null): Builder
-    {
-        $langConfig = $this->getLanguageConfig($language);
-        $tsvectorColumn = $this->getTsvectorColumnForLanguage($language);
-
-        return $query->join('unique_dialogue_texts', 'version_dialogue_lines.text_id', '=', 'unique_dialogue_texts.id')
-            ->whereRaw("unique_dialogue_texts.{$tsvectorColumn} @@ plainto_tsquery(?, ?)",
-                [$langConfig, $searchTerm])
-            ->addSelect([
-                'version_dialogue_lines.*',
-                'unique_dialogue_texts.text_content',
-                DB::raw("ts_headline(
-                    ?,
-                    unique_dialogue_texts.text_content,
-                    plainto_tsquery(?, ?),
-                    'StartSel=<mark>, StopSel=</mark>, MaxFragments=3, MaxWords=50, MinWords=20'
-                ) as highlighted_text"),
-            ])
-            ->setBindings(array_merge($query->getBindings(), [$langConfig, $searchTerm, $langConfig]));
-    }
-
-    protected function getLanguageConfig(?string $language = null): string
-    {
-        return match ($language) {
-            'jpn' => 'japanese',
-            'spa' => 'spanish',
-            'fra' => 'french',
-            'deu' => 'german',
-            default => 'english'
-        };
-    }
-
-    protected function getTsvectorColumnForLanguage(?string $language = null): string
-    {
-        $languageMap = [
-            'jpn' => 'japanese',
-            'spa' => 'spanish',
-            'fra' => 'french',
-            'deu' => 'german',
-        ];
-
-        // If we have a specific language column for this ISO code, use it
-        if ($language && isset($languageMap[$language])) {
-            $columnName = "search_vector_{$languageMap[$language]}";
-
-            $hasColumn = DB::selectOne(
-                "SELECT 1 FROM information_schema.columns
-                 WHERE table_name = 'unique_dialogue_texts'
-                 AND column_name = ?",
-                [$columnName]
-            );
-
-            if ($hasColumn) {
-                return $columnName;
-            }
-        }
-
-        // Default to English
-        return 'search_vector';
     }
 }

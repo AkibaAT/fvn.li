@@ -40,6 +40,10 @@ Schedule::command('analytics:backfill-bot-flags', ['--days' => 7])
     ->dailyAt('03:30')
     ->withoutOverlapping(60)
     ->runInBackground();
+Schedule::command('analytics:prune-click-stats')
+    ->dailyAt('04:00')
+    ->withoutOverlapping(120)
+    ->runInBackground();
 Schedule::command('fix:characters')->weekly()->sundays()->at('03:00')->withoutOverlapping(120)->runInBackground();
 
 // Notification commands (performance optimized: reduced from everyMinute to everyFiveMinutes)
@@ -58,6 +62,10 @@ Schedule::command('games:cleanup-downloads', ['--all'])
 Schedule::command('model:prune', ['--model' => MonitoredScheduledTaskLogItem::class])->daily();
 Schedule::command('model:prune')->dailyAt('02:30');
 Schedule::command('queue:prune-failed', ['--hours' => 168])->dailyAt('02:45');
+Schedule::command('audit:cleanup', ['--force'])
+    ->dailyAt('03:15')
+    ->withoutOverlapping(120)
+    ->runInBackground();
 Schedule::call(fn () => Cache::put('scheduler.heartbeat', now()->toISOString(), 600))
     ->name('scheduler-heartbeat')
     ->everyMinute();

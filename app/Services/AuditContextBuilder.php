@@ -58,6 +58,17 @@ class AuditContextBuilder
         return $context;
     }
 
+    public function commandName(): ?string
+    {
+        if (! app()->runningInConsole()) {
+            return null;
+        }
+
+        $commandName = $_SERVER['argv'][1] ?? null;
+
+        return is_string($commandName) && $commandName !== '' ? $commandName : null;
+    }
+
     public function source(): string
     {
         $sources = Config::get('audit.sources', []);

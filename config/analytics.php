@@ -95,4 +95,22 @@ return [
 
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Click Stat Retention & Rollup
+    |--------------------------------------------------------------------------
+    |
+    | Bot-classified hits are purged after `bot_days` once detection rules and
+    | session-churn classification have settled. Human hits older than
+    | `raw_human_days` are aggregated into `click_stat_daily_summaries` and
+    | removed from `click_stats` so long-term dashboard totals remain intact
+    | without unbounded raw event storage.
+    |
+    */
+
+    'retention' => [
+        'bot_days' => (int) env('ANALYTICS_BOT_RETENTION_DAYS', 30),
+        'raw_human_days' => (int) env('ANALYTICS_RAW_HUMAN_RETENTION_DAYS', 90),
+    ],
+
 ];

@@ -78,9 +78,55 @@ return [
         'Illuminate\Notifications\DatabaseNotification',
         'App\Models\ChangeLog', // Prevent recursive logging
         'App\Models\ClickStat', // Exclude click statistics from change log
+        'App\Models\ClickStatDailySummary', // Aggregated daily click statistics
         'App\Models\UniqueDialogueText', // Exclude dialogue texts - high volume, automatic indexing
         'App\Models\DialogueLine', // Exclude dialogue lines - high volume, automatic indexing
         'App\Models\ImportState', // Exclude import state tracking - temporary operational data
+        'App\Models\ProcessedEvent', // Operational idempotency log
+        'App\Models\NotificationQueue', // Transient notification queue
+        'App\Models\NotificationHistory', // Automated notification delivery log
+        'App\Models\DiscordNotificationHistory', // Automated Discord delivery log
+        'App\Models\DiscordChannelAnnouncement', // Automated Discord announcement log
+        'App\Models\VersionCharacterStats', // Derived version stats from archive analysis
+        'App\Models\VersionFileCategory', // Derived version file stats
+        'App\Models\VersionFileType', // Derived version file stats
+        'App\Models\VersionLanguageStats', // Derived version language stats
+        'App\Models\VersionRouteEdge', // Derived route graph data
+        'App\Models\VersionRouteLabel', // Derived route graph data
+        'App\Models\VersionRouteMenuChoice', // Derived route graph data
+        'App\Models\VersionRoutePath', // Derived route graph data
+        'App\Models\VersionRouteVariable', // Derived route graph data
+        'App\Models\VersionRouteVariableChange', // Derived route graph data
+        'App\Models\VersionSupportedLanguage', // Derived version language support
+    ],
+
+    /**
+     * Automated Artisan commands whose bulk writes should not be written to change_logs.
+     * Manual admin commands (e.g. games:merge, raters:ban, user:make-admin) remain audited.
+     */
+    'exclude_commands' => [
+        'games:refresh',
+        'games:refresh-feedless',
+        'games:refresh-steam',
+        'games:refresh-trending-scores',
+        'games:retry-stats',
+        'games:update-watchlist',
+        'games:process-screenshots',
+        'games:process-thumbnails',
+        'ratings:import',
+        'ratings:backfill',
+        'ratings:recalculate',
+        'ratings:refresh-stats',
+        'feed:process',
+        'feed:backfill',
+        'fix:characters',
+        'game-jams:fetch-details',
+        'notifications:queue-game-updates',
+        'notifications:process-push',
+        'notifications:reap',
+        'analytics:backfill-bot-flags',
+        'analytics:prune-click-stats',
+        'discord:sync-catalog-messages',
     ],
 
     /**
@@ -99,6 +145,8 @@ return [
         'notification_history',
         'discord_notification_history',
         'discord_channel_announcements',
+        'click_stat_daily_summaries',
+        'processed_events',
         'password_reset_tokens',  // Password reset tokens
         'password_resets',        // Legacy password reset table
         'telescope_entries',
@@ -127,6 +175,9 @@ return [
         'enabled' => true,
         'days' => env('AUDIT_RETENTION_DAYS', 2555), // ~7 years default
         'cleanup_command' => true, // Enable automatic cleanup command
+
+        // Shorter retention for automated console command audit logs
+        'command_retention_days' => env('AUDIT_COMMAND_RETENTION_DAYS', 30),
 
         // Privacy-compliant retention policies
         'sensitive_data_retention_days' => env('AUDIT_SENSITIVE_RETENTION_DAYS', 90),

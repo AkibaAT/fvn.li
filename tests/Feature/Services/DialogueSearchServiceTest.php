@@ -376,14 +376,3 @@ it('calculates version and global dialogue statistics', function () {
         ->and($gameDuplication)->toHaveCount(1)
         ->and($gameDuplication[0]->id)->toBe($game->id);
 });
-
-it('uses the default PostgreSQL search language configuration and vector column', function () {
-    $service = app(DialogueSearchService::class);
-    $config = new ReflectionMethod($service, 'getLanguageConfig');
-    $vector = new ReflectionMethod($service, 'getTsvectorColumnForLanguage');
-    $config->setAccessible(true);
-    $vector->setAccessible(true);
-
-    expect($config->invoke($service, 'jpn'))->toBe('english')
-        ->and($vector->invoke($service, 'jpn'))->toBe('search_vector');
-});

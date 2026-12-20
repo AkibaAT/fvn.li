@@ -194,41 +194,88 @@ class ClickStat extends Model
 
         $result = [
             'page_views_total' => 0,
+            'page_views_unique' => 0,
             'last_page_view' => null,
             'external_project_total' => 0,
+            'external_project_unique' => 0,
             'last_external_project' => null,
             'custom_links' => [],
         ];
 
         foreach ($totalStats as $stat) {
             if ($stat->type === self::TYPE_PAGE_VIEW) {
-                $result['page_views_total'] = $stat->total_clicks;
+                $result['page_views_total'] = (int) $stat->total_clicks;
                 $result['last_page_view'] = $stat->last_click;
             } elseif ($stat->type === self::TYPE_EXTERNAL_PROJECT) {
-                $result['external_project_total'] = $stat->total_clicks;
+                $result['external_project_total'] = (int) $stat->total_clicks;
                 $result['last_external_project'] = $stat->last_click;
             } elseif ($stat->type === self::TYPE_CUSTOM_LINK && $stat->link_id) {
                 $result['custom_links'][$stat->link_id] = [
-                    'total_clicks' => $stat->total_clicks,
+                    'total_clicks' => (int) $stat->total_clicks,
                     'unique_clicks' => 0, // Will be filled from unique stats
                     'last_click' => $stat->last_click,
                 ];
             }
         }
 
-        $result['page_views_unique'] = $uniqueStats['page_views'] ?? 0;
-        $result['external_project_unique'] = $uniqueStats['external_project'] ?? 0;
+        $result['page_views_unique'] = (int) ($uniqueStats['page_views'] ?? 0);
+        $result['external_project_unique'] = (int) ($uniqueStats['external_project'] ?? 0);
 
         foreach ($uniqueStats['custom_links'] ?? [] as $linkId => $uniqueData) {
             if (isset($result['custom_links'][$linkId])) {
-                $result['custom_links'][$linkId]['unique_clicks'] = $uniqueData['unique_clicks'];
+                $result['custom_links'][$linkId]['unique_clicks'] = (int) $uniqueData['unique_clicks'];
             } else {
                 // Edge case: unique click exists but no total (shouldn't happen)
                 $result['custom_links'][$linkId] = [
                     'total_clicks' => 0,
-                    'unique_clicks' => $uniqueData['unique_clicks'],
+                    'unique_clicks' => (int) $uniqueData['unique_clicks'],
                     'last_click' => null,
                 ];
+            }
+        }
+
+        $summaryQuery = DB::table('click_stat_daily_summaries')->where('game_id', $gameId);
+        if ($since) {
+            $summaryQuery->where('date', '>=', $since->toDateString());
+        }
+
+        $summaryStats = $summaryQuery->select([
+            'type',
+            'link_id',
+            DB::raw('SUM(total_clicks) as total_clicks'),
+            DB::raw('SUM(unique_clicks) as unique_clicks'),
+            DB::raw('MAX(last_click_at) as last_click'),
+        ])
+            ->groupBy(['type', 'link_id'])
+            ->get();
+
+        foreach ($summaryStats as $stat) {
+            $summaryTotal = (int) $stat->total_clicks;
+            $summaryUnique = (int) $stat->unique_clicks;
+
+            if ($stat->type === self::TYPE_PAGE_VIEW) {
+                $result['page_views_total'] += $summaryTotal;
+                $result['page_views_unique'] += $summaryUnique;
+                $result['last_page_view'] = self::laterTimestamp($result['last_page_view'], $stat->last_click);
+            } elseif ($stat->type === self::TYPE_EXTERNAL_PROJECT) {
+                $result['external_project_total'] += $summaryTotal;
+                $result['external_project_unique'] += $summaryUnique;
+                $result['last_external_project'] = self::laterTimestamp($result['last_external_project'], $stat->last_click);
+            } elseif ($stat->type === self::TYPE_CUSTOM_LINK && $stat->link_id !== '') {
+                if (! isset($result['custom_links'][$stat->link_id])) {
+                    $result['custom_links'][$stat->link_id] = [
+                        'total_clicks' => 0,
+                        'unique_clicks' => 0,
+                        'last_click' => null,
+                    ];
+                }
+
+                $result['custom_links'][$stat->link_id]['total_clicks'] += $summaryTotal;
+                $result['custom_links'][$stat->link_id]['unique_clicks'] += $summaryUnique;
+                $result['custom_links'][$stat->link_id]['last_click'] = self::laterTimestamp(
+                    $result['custom_links'][$stat->link_id]['last_click'],
+                    $stat->last_click
+                );
             }
         }
 
@@ -282,22 +329,39 @@ class ClickStat extends Model
             ->get()
             ->keyBy(fn ($row) => (int) $row->game_id);
 
+        $summaryTotals = DB::table('click_stat_daily_summaries')
+            ->whereIn('game_id', $gameIds)
+            ->groupBy('game_id')
+            ->selectRaw(
+                'game_id,
+                SUM(total_clicks) as total_clicks,
+                COALESCE(SUM(total_clicks) FILTER (WHERE type = ?), 0) as page_views,
+                COALESCE(SUM(total_clicks) FILTER (WHERE type = ?), 0) as external_project_clicks,
+                COALESCE(SUM(total_clicks) FILTER (WHERE type = ?), 0) as custom_link_clicks,
+                MIN(first_click_at) as first_tracked,
+                MAX(last_click_at) as last_tracked',
+                [self::TYPE_PAGE_VIEW, self::TYPE_EXTERNAL_PROJECT, self::TYPE_CUSTOM_LINK]
+            )
+            ->get()
+            ->keyBy(fn ($row) => (int) $row->game_id);
+
         return [
             'user_id' => $userId,
             'exported_at' => now()->toISOString(),
-            'total_entries' => (int) $totals->sum('total_clicks'),
-            'games_tracked' => $ownedGames->map(function ($game) use ($totals) {
+            'total_entries' => (int) $totals->sum('total_clicks') + (int) $summaryTotals->sum('total_clicks'),
+            'games_tracked' => $ownedGames->map(function ($game) use ($totals, $summaryTotals) {
                 $gameStats = $totals->get((int) $game->id);
+                $summaryStats = $summaryTotals->get((int) $game->id);
 
                 return [
                     'game_name' => $game->name,
                     'game_url' => $game->url,
-                    'total_clicks' => (int) ($gameStats->total_clicks ?? 0),
-                    'page_views' => (int) ($gameStats->page_views ?? 0),
-                    'external_project_clicks' => (int) ($gameStats->external_project_clicks ?? 0),
-                    'custom_link_clicks' => (int) ($gameStats->custom_link_clicks ?? 0),
-                    'first_tracked' => $gameStats->first_tracked ?? null,
-                    'last_tracked' => $gameStats->last_tracked ?? null,
+                    'total_clicks' => (int) ($gameStats->total_clicks ?? 0) + (int) ($summaryStats->total_clicks ?? 0),
+                    'page_views' => (int) ($gameStats->page_views ?? 0) + (int) ($summaryStats->page_views ?? 0),
+                    'external_project_clicks' => (int) ($gameStats->external_project_clicks ?? 0) + (int) ($summaryStats->external_project_clicks ?? 0),
+                    'custom_link_clicks' => (int) ($gameStats->custom_link_clicks ?? 0) + (int) ($summaryStats->custom_link_clicks ?? 0),
+                    'first_tracked' => self::earlierTimestamp($gameStats->first_tracked ?? null, $summaryStats->first_tracked ?? null),
+                    'last_tracked' => self::laterTimestamp($gameStats->last_tracked ?? null, $summaryStats->last_tracked ?? null),
                 ];
             })->values()->toArray(),
         ];
@@ -347,6 +411,44 @@ class ClickStat extends Model
                 'custom_links_unique' => 0,
                 'custom_links_breakdown' => [],
             ];
+        }
+
+        $summaryRows = DB::table('click_stat_daily_summaries')
+            ->where('game_id', $gameId)
+            ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+            ->select(['date', 'type', 'link_id', 'total_clicks', 'unique_clicks'])
+            ->get();
+
+        foreach ($summaryRows as $row) {
+            $date = (string) $row->date;
+            $type = (string) $row->type;
+            $linkId = (string) $row->link_id;
+            $totalClicks = (int) $row->total_clicks;
+            $uniqueClicks = (int) $row->unique_clicks;
+
+            if (! isset($dailyData[$date])) {
+                continue;
+            }
+
+            if ($type === self::TYPE_PAGE_VIEW) {
+                $dailyData[$date]['page_views_total'] += $totalClicks;
+                $dailyData[$date]['page_views_unique'] += $uniqueClicks;
+            } elseif ($type === self::TYPE_EXTERNAL_PROJECT) {
+                $dailyData[$date]['external_project_total'] += $totalClicks;
+                $dailyData[$date]['external_project_unique'] += $uniqueClicks;
+            } elseif ($type === self::TYPE_CUSTOM_LINK && $linkId !== '') {
+                $dailyData[$date]['custom_links_total'] += $totalClicks;
+                $dailyData[$date]['custom_links_unique'] += $uniqueClicks;
+
+                if (! isset($dailyData[$date]['custom_links_breakdown'][$linkId])) {
+                    $dailyData[$date]['custom_links_breakdown'][$linkId] = [
+                        'total' => 0,
+                        'unique' => 0,
+                    ];
+                }
+                $dailyData[$date]['custom_links_breakdown'][$linkId]['total'] += $totalClicks;
+                $dailyData[$date]['custom_links_breakdown'][$linkId]['unique'] += $uniqueClicks;
+            }
         }
 
         $totalRows = DB::table('click_stats')
@@ -475,7 +577,25 @@ class ClickStat extends Model
                 ->orderBy('date')
                 ->get()
                 ->pluck('total', 'date')
+                ->map(fn ($count) => (int) $count)
                 ->toArray();
+
+            $summaryLinkRows = DB::table('click_stat_daily_summaries')
+                ->where('game_id', $gameId)
+                ->where('type', self::TYPE_CUSTOM_LINK)
+                ->where('link_id', $linkId)
+                ->where('date', '>=', $startDate->toDateString())
+                ->select(['date', 'total_clicks', 'unique_clicks'])
+                ->get();
+
+            foreach ($summaryLinkRows as $row) {
+                $date = (string) $row->date;
+                $totalClicks += (int) $row->total_clicks;
+                $uniqueClicks += (int) $row->unique_clicks;
+                $dailyClicks[$date] = ($dailyClicks[$date] ?? 0) + (int) $row->total_clicks;
+            }
+
+            ksort($dailyClicks);
 
             $linkStats[] = [
                 'link_id' => $linkId,
@@ -545,6 +665,30 @@ class ClickStat extends Model
             'external_project' => $uniqueExternalProject,
             'custom_links' => $uniqueCustomLinks,
         ];
+    }
+
+    private static function earlierTimestamp(?string $first, ?string $second): ?string
+    {
+        if ($first === null) {
+            return $second;
+        }
+        if ($second === null) {
+            return $first;
+        }
+
+        return $first <= $second ? $first : $second;
+    }
+
+    private static function laterTimestamp(?string $first, ?string $second): ?string
+    {
+        if ($first === null) {
+            return $second;
+        }
+        if ($second === null) {
+            return $first;
+        }
+
+        return $first >= $second ? $first : $second;
     }
 
     /**

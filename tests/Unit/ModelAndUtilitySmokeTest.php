@@ -83,8 +83,6 @@ it('covers language mapping lookup precedence and unique dialogue text metadata 
         ->and($text->character_ids)->toBe([20])
         ->and($text->character_names)->toBe(['Hero'])
         ->and($text->languages)->toBe(['eng'])
-        ->and(invokeSmokeMethod($text, 'getTsvectorColumnForLanguage', ['german']))->toBe('search_vector_german')
-        ->and(invokeSmokeMethod($text, 'getTsvectorColumnForLanguage', ['italian']))->toBe('search_vector')
         ->and(invokeSmokeMethod($text, 'getLanguageConfig', ['spanish']))->toBe('spanish')
         ->and(invokeSmokeMethod($text, 'getLanguageConfig', [null]))->toBe('english');
 });

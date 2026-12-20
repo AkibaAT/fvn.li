@@ -34,19 +34,6 @@ class UniqueDialogueText extends Model
         return $this->hasMany(DialogueLine::class, 'text_id');
     }
 
-    /**
-     * Scope a query to search for text content.
-     */
-    public function scopeSearch($query, string $searchTerm, ?string $language = null)
-    {
-        $tsvectorColumn = $this->getTsvectorColumnForLanguage($language);
-
-        return $query->whereRaw(
-            "{$tsvectorColumn} @@ plainto_tsquery(?, ?)",
-            [$this->getLanguageConfig($language), $searchTerm]
-        );
-    }
-
     public function getHighlightedText(string $searchTerm, ?string $language = null): string
     {
         $langConfig = $this->getLanguageConfig($language);
@@ -104,15 +91,6 @@ class UniqueDialogueText extends Model
     public function getLanguagesAttribute($value)
     {
         return $this->searchMetadata['languages'] ?? $value ?? null;
-    }
-
-    protected function getTsvectorColumnForLanguage(?string $language = null): string
-    {
-        if ($language && in_array($language, ['japanese', 'spanish', 'french', 'german'], true)) {
-            return "search_vector_{$language}";
-        }
-
-        return 'search_vector';
     }
 
     protected function getLanguageConfig(?string $language = null): string

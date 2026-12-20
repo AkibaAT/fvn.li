@@ -65,6 +65,10 @@ class UniversalAuditObserver
             return;
         }
 
+        if ($this->shouldExcludeCommand()) {
+            return;
+        }
+
         if (! $this->shouldLogEvent($event)) {
             return;
         }
@@ -194,6 +198,18 @@ class UniversalAuditObserver
 
         return in_array($modelClass, $excludeModels, true) ||
             in_array($tableName, $excludeTables, true);
+    }
+
+    private function shouldExcludeCommand(): bool
+    {
+        $commandName = app(AuditContextBuilder::class)->commandName();
+        if ($commandName === null) {
+            return false;
+        }
+
+        $excludeCommands = Config::get('audit.exclude_commands', []);
+
+        return in_array($commandName, $excludeCommands, true);
     }
 
     private function shouldLogEvent(string $event): bool

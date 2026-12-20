@@ -367,17 +367,6 @@ class DialogueSearchService
             ->get();
     }
 
-    protected function getLanguageConfig(?string $language = null): string
-    {
-        return 'english';
-    }
-
-    protected function getTsvectorColumnForLanguage(?string $language = null): string
-    {
-        // Default to English
-        return 'search_vector';
-    }
-
     private function resolveCharacterDatabaseIds(array $filters): array
     {
         $characterIds = $this->parseCharacterIds($filters['character_id'] ?? null);
