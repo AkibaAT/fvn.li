@@ -1,8 +1,12 @@
 <script lang="ts">
     import { createPrivateTag, listPrivateTags, setGamePrivateTag, type PrivateTag } from '@/api/private-tags';
-    import type { PrivateTagRef } from '@/types/game';
     import { useAsyncAction } from '@/utils/async-action.svelte';
     import { Button, Checkbox, Dialog, TextInput } from '@/components/ui';
+
+    export interface PrivateTagRef {
+        id: number;
+        name: string;
+    }
 
     let {
         gameId,
@@ -13,6 +17,7 @@
         assigned?: PrivateTagRef[];
         onChange?: (tags: PrivateTagRef[]) => void;
     } = $props();
+
     let open = $state(false);
     let pending = $state<number[]>([]);
     let tags = $state<PrivateTag[]>([]);
@@ -71,16 +76,16 @@
     }
 </script>
 
-<button type="button" onclick={show} class="cursor-pointer text-fg-muted transition-colors hover:text-fg">
+<button type="button" onclick={show} class="cursor-pointer text-sm text-blue-600 transition-colors hover:underline dark:text-blue-400">
     {hasTags ? 'Edit private tags' : 'Private tags'}
 </button>
 
 <Dialog {open} onClose={() => (open = false)} title="Private tags" size="sm">
-    <p class="mb-3 text-sm text-fg-muted">Only you can see these tags.</p>
+    <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">Only you can see these tags.</p>
     {#if loadAction.isLoading}
-        <p class="text-sm text-fg-muted">Loading tags…</p>
+        <p class="text-sm text-gray-600 dark:text-gray-400">Loading tags…</p>
     {:else if tags.length === 0}
-        <p class="text-sm text-fg-muted">You have no private tags yet. Add one below.</p>
+        <p class="text-sm text-gray-600 dark:text-gray-400">You have no private tags yet. Add one below.</p>
     {/if}
     <div class="flex flex-col gap-2">
         {#each tags as tag (tag.id)}

@@ -1,6 +1,3 @@
-import '@fontsource-variable/bricolage-grotesque';
-import '@fontsource-variable/jetbrains-mono';
-import '@fontsource-variable/plus-jakarta-sans';
 import '../css/app.css';
 import type { ResolvedComponent } from '@inertiajs/svelte';
 import { createInertiaApp } from '@inertiajs/svelte';
@@ -45,7 +42,7 @@ createInertiaApp({
         }
     },
     progress: {
-        color: 'var(--color-progress-primary)',
+        color: '#3B82F6',
     },
 });
 
@@ -54,8 +51,4 @@ trackPreviousUrl();
 
 document.addEventListener('click', (event) => {
     if (revealInlineSpoiler(event.target)) event.preventDefault();
-});
-
-document.addEventListener('keydown', (event) => {
-    if ((event.key === 'Enter' || event.key === ' ') && revealInlineSpoiler(event.target)) event.preventDefault();
 });

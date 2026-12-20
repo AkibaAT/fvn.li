@@ -1,103 +1,127 @@
 <script lang="ts">
-    import GamesGrid from '@/components/games/GamesGrid.svelte';
-    import GameUpdateRow from '@/components/games/GameUpdateRow.svelte';
-    import ListGroup from '@/components/lists/ListGroup.svelte';
-    import { ViewToggle } from '@/components/ui';
-    import { VIEW_MODE_COOKIES, parseViewMode, writeViewModeCookie, type ViewMode } from '@/utils/view-mode';
+    import GameCard from '@/components/GameCard.svelte';
+    import ArrowRightIcon from '@/components/icons/ArrowRight.svelte';
+    import PageHeader from '@/components/layout/PageHeader.svelte';
     import SeoHead from '@/components/seo/SeoHead.svelte';
     import type { MetaTags } from '@/types/meta-tags';
-    import type { Game } from '@/types/game';
+    import type { OptimizedScreenshotVariants } from '@/constants/screenshot-variants';
     import { Link } from '@inertiajs/svelte';
 
-    interface HomeGame extends Game {
-        latest_version_number?: string | null;
-        user_progress?: Array<{ id: number; game_id: number; user_id: number; is_receiving_updates: boolean }>;
+    interface Game {
+        id: number;
+        name: string;
+        effective_name: string;
+        slug: string;
+        status: string;
+        rating?: string;
+        authors?: string;
+        authors_html?: string;
+        authors_text?: string;
+        has_author_links?: boolean;
+        description?: string;
+        thumb_url?: string;
+        optimized_thumbnails?: {
+            default?: {
+                path: string;
+                width?: number;
+                height?: number;
+            };
+        };
+        screenshots?: Array<{
+            url?: string;
+            thumbnail_url?: string;
+            optimized?: OptimizedScreenshotVariants;
+        }>;
+        game_engine: string;
+        english_word_count?: number;
+        initially_published_at?: string;
+        latest_version_published_at?: string;
+        tags?: Array<{
+            id: number;
+            name: string;
+        }>;
+        supported_languages?: Array<{
+            iso_code: string;
+            ref_name: string;
+            flag_code: string;
+        }>;
+        platform?: 'itch_io' | 'steam' | 'other';
+        is_windows?: boolean;
+        is_linux?: boolean;
+        is_mac?: boolean;
+        is_android?: boolean;
+        is_web?: boolean;
+        is_nsfw?: boolean;
+        is_paid?: boolean;
+        has_demo?: boolean;
+        is_on_sale?: boolean;
+        [key: string]: unknown;
     }
 
     interface Props {
+        stats?: {
+            totalGames: number;
+            totalRatings: number;
+            totalUsers: number;
+        };
         teasers?: {
-            recentlyAdded: HomeGame[];
-            recentlyUpdated: HomeGame[];
-            mostPopular: HomeGame[];
+            recentlyAdded: Game[];
+            recentlyUpdated: Game[];
+            mostPopular: Game[];
         };
         metaTags?: MetaTags;
         ignoredGameIds?: number[];
-        /** Persisted catalogue layout, resolved from the `home_view` cookie. */
-        homeView?: string;
     }
 
-    let { teasers, metaTags, ignoredGameIds = [], homeView = 'grid' }: Props = $props();
-
-    // The cookie decides the server-rendered layout; the override keeps the toggle instant.
-    let viewOverride = $state<ViewMode | null>(null);
-    const viewMode = $derived<ViewMode>(viewOverride ?? parseViewMode(homeView));
-
-    function setViewMode(next: ViewMode) {
-        viewOverride = next;
-        writeViewModeCookie(VIEW_MODE_COOKIES.home, next);
-    }
-
+    let { stats, teasers, metaTags, ignoredGameIds = [] }: Props = $props();
+    let catalogueDescription = $derived(
+        stats
+            ? `Browse ${stats.totalGames.toLocaleString()} furry visual novels, get notified about updates, explore routes, and organize your reading lists.`
+            : 'Browse furry visual novels, get notified about updates, explore routes, and organize your reading lists.',
+    );
     const sections = $derived([
         {
-            title: 'Recently added',
-            tone: 'bg-pop-pink',
-            linkLabel: 'All new titles',
+            title: 'Recently Added',
             games: teasers?.recentlyAdded ?? [],
             href: route('games.index', { sort: 'first_visible_at', direction: 'desc' }),
         },
         {
-            title: 'Recently updated',
-            tone: 'bg-pop-blue',
-            linkLabel: 'All updates',
+            title: 'Recently Updated',
             games: teasers?.recentlyUpdated ?? [],
             href: route('games.index', { sort: 'latest_version_published_at', direction: 'desc' }),
         },
         {
-            title: 'Most popular',
-            tone: 'bg-pop-mint',
-            linkLabel: 'Trending',
+            title: 'Most Popular',
             games: teasers?.mostPopular ?? [],
             href: route('games.index', { sort: 'trending', direction: 'desc' }),
         },
     ]);
-
-    const firstSection = $derived(sections.find((section) => section.games.length > 0));
 </script>
 
 <SeoHead {metaTags} />
 
-<div class="home-page">
-    <h1 class="sr-only">Furry Visual Novel Database</h1>
+<div class="home-page space-y-10">
+    <PageHeader title="Furry visual novel catalogue" description={catalogueDescription} descriptionWidth="full" />
 
-    <div class="space-y-10 max-sm:space-y-8">
+    <div class="space-y-10">
         {#each sections as section (section.title)}
             {#if section.games.length}
                 <section>
-                    <div class="mb-5 flex items-end justify-between gap-4 border-b-2 border-zine-border">
-                        <h2
-                            class="rounded-t-lg border-2 border-b-0 border-ink px-4 pt-2.5 pb-2 font-display text-title leading-none font-extrabold text-on-pop {section.tone}"
+                    <div class="mb-6 flex items-center justify-between gap-4">
+                        <h2 class="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">{section.title}</h2>
+                        <Link
+                            href={section.href}
+                            class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-950 dark:text-zinc-400 dark:hover:text-white"
                         >
-                            {section.title}
-                        </h2>
-                        <div class="flex items-center gap-4 pb-2">
-                            {#if section === firstSection}
-                                <ViewToggle value={viewMode} onchange={setViewMode} label="Home layout" />
-                            {/if}
-                            <Link href={section.href} class="font-mono text-xs font-bold text-accent-fg transition-colors hover:underline">
-                                {section.linkLabel} →
-                            </Link>
-                        </div>
+                            View all
+                            <ArrowRightIcon class="h-4 w-4" />
+                        </Link>
                     </div>
-
-                    {#if viewMode === 'list'}
-                        <ListGroup class="px-3.5 max-sm:px-2.5">
-                            {#each section.games as game (game.id)}
-                                <GameUpdateRow {game} />
-                            {/each}
-                        </ListGroup>
-                    {:else}
-                        <GamesGrid games={section.games} {ignoredGameIds} />
-                    {/if}
+                    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                        {#each section.games as game (game.id)}
+                            <GameCard {game} {ignoredGameIds} />
+                        {/each}
+                    </div>
                 </section>
             {/if}
         {/each}

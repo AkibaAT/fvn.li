@@ -37,27 +37,30 @@
 
 <SeoHead {metaTags} />
 
-<PageHeader title="API explorer" description="Browse endpoints and try requests with a token from your dashboard.">
+<PageHeader title="API Explorer" description="Browse endpoints and try requests with a token from your dashboard." class="mb-6">
     {#snippet actions()}
-        <Link href={route('developers')} class="text-sm content-link">API guide</Link>
+        <Link href={route('developers')} class="text-sm text-blue-600 hover:underline dark:text-blue-400">API guide</Link>
         <Button href={route('dashboard')} variant="outline">Manage tokens</Button>
     {/snippet}
 </PageHeader>
 
-<p class="mb-5 text-sm text-fg-muted">
+<p class="mb-5 text-sm text-gray-600 dark:text-gray-400">
     Paste a valid user API token into <strong>Authorize</strong> below. Tokens are shown once when created in your dashboard; expired or revoked tokens
     must be replaced.
 </p>
 
 {#if loadError}
-    <Alert tone="danger" layout="inline" class="mb-5">
+    <Alert tone="danger" class="mb-5">
         The API explorer could not load. Refresh the page or use the <a href={route('developers.openapi')} class="underline">
             OpenAPI specification
         </a>.
     </Alert>
 {/if}
 
-<section class="api-explorer overflow-hidden rounded-lg border border-border bg-surface text-fg" aria-label="Interactive API reference">
+<section
+    class="api-explorer overflow-hidden rounded-lg border border-gray-200 bg-white text-gray-900 dark:border-gray-700"
+    aria-label="Interactive API reference"
+>
     <div id="swagger-ui"></div>
 </section>
 

@@ -5,15 +5,74 @@
     import type { Attachment } from 'svelte/attachments';
     import { Link } from '@inertiajs/svelte';
     import DragHandle from '@/components/drag-drop/DragHandle.svelte';
-    import GameImage from '@/components/game-card/GameImage.svelte';
-    import { Badge, Button, Rating, Select, Switch, TextInput, Textarea } from '@/components/ui';
-    import ListRow from '@/components/lists/ListRow.svelte';
     import PrivateGameTags from '@/components/PrivateGameTags.svelte';
     import PrivateTagChips from '@/components/PrivateTagChips.svelte';
-    import { canReceiveUpdates, formatAuthorsInline, formatDelisted, formatWordCount, getGameThumbnail } from '@/utils/game-card-display';
-    import type { AvailableList, Game, VnListEntry } from '@/types/lists';
-    import type { PrivateTagRef } from '@/types/game';
+    import { Badge, Button, Card, Switch } from '@/components/ui';
+    import { canReceiveUpdates, formatDelisted, type DelistedReason } from '@/utils/delisted';
+    import type { PrivateTagRef } from '@/types';
 
+    interface GameVersion {
+        id: number;
+        version: string;
+        published_at: string;
+    }
+    interface GameRating {
+        id: number;
+        game_id: number;
+        user_id: number;
+        rating: number;
+        is_reviewed: boolean;
+    }
+    interface Game {
+        id: number;
+        name: string;
+        effective_name: string;
+        slug: string;
+        thumb_url?: string;
+        optimized_thumbnails?: { default?: { path: string } } | null;
+        is_nsfw: boolean;
+        is_paid: boolean;
+        has_demo: boolean;
+        is_on_sale: boolean;
+        min_price?: number;
+        latest_version?: GameVersion;
+        game_versions?: GameVersion[];
+        user_progress?: UserGameProgress[];
+        ratings?: GameRating[];
+        platform?: 'itch_io' | 'steam' | 'other';
+        delisted_at?: string | null;
+        delisted_reason?: DelistedReason | null;
+        user_private_tags?: PrivateTagRef[];
+    }
+    interface UserGameProgress {
+        id: number;
+        user_id: number;
+        game_id: number;
+        game_version_id?: number;
+        personal_notes?: string;
+        started_at?: string;
+        completed_at?: string;
+        game_version?: GameVersion;
+        is_receiving_updates?: boolean;
+    }
+    interface VnListEntry {
+        id: number;
+        game: Game;
+        sort_order: number;
+        notes?: string;
+        private_notes?: string;
+        started_at?: string;
+        completed_at?: string;
+        user_progress?: UserGameProgress;
+        personal_notes?: string;
+        game_version_id?: number;
+        game_version?: GameVersion;
+    }
+    interface AvailableList {
+        id: number;
+        name: string;
+        type: string;
+    }
     interface EntryFormData {
         game_version_id: string;
         personal_notes: string;
@@ -26,9 +85,9 @@
         entry: VnListEntry;
         handleAttachment?: Attachment<HTMLElement> | null;
         isOwner: boolean;
-        canReorder: boolean;
-        privateTags: PrivateTagRef[];
-        onPrivateTagsChange: (gameId: number, tags: PrivateTagRef[]) => void;
+        canReorder?: boolean;
+        privateTags?: PrivateTagRef[];
+        onPrivateTagsChange?: (gameId: number, tags: PrivateTagRef[]) => void;
         isDesktopViewport: boolean;
         vnListType: string;
         availableListsForMove: AvailableList[];
@@ -37,6 +96,7 @@
         movingEntryId: number | null;
         entryFormData: EntryFormData;
         entryFormLoading: boolean;
+        getOptimizedThumbnail: (game: Game) => string;
         onCompareVersions: (gameId: number, fromVersionId: number, toVersionId: number) => void;
         onRemove: (entryId: number) => void;
         onStartEditing: (entry: VnListEntry) => void;
@@ -52,8 +112,8 @@
         entry,
         handleAttachment = null,
         isOwner,
-        canReorder,
-        privateTags,
+        canReorder = true,
+        privateTags = [],
         onPrivateTagsChange,
         isDesktopViewport,
         vnListType,
@@ -63,6 +123,7 @@
         movingEntryId,
         entryFormData,
         entryFormLoading,
+        getOptimizedThumbnail,
         onCompareVersions,
         onRemove,
         onStartEditing,
@@ -78,248 +139,230 @@
     const userProgress = $derived(game.user_progress?.[0] || entry.user_progress);
     const currentVersion = $derived(userProgress?.game_version || entry.game_version || null);
     const hasUpdate = $derived(game.latest_version && currentVersion && game.latest_version.id !== currentVersion.id);
-    const authorsInline = $derived(formatAuthorsInline(game.authors));
-    const wordCountLabel = $derived(formatWordCount(game));
-    const hasCommunityRating = $derived(typeof game.rating_score === 'number' && game.rating_score > 0);
-
     const isEditing = $derived(editingEntryId === entry.id);
     const isMoving = $derived(movingEntryId === entry.id);
     const moveLists = $derived(availableListsForMove);
 </script>
 
-{#snippet titleRow(titleClass: string)}
-    <div class="flex items-center gap-2">
-        <Link href={route('games.show', game.slug)} class={titleClass}>{game.effective_name}</Link>
-        {#if game.delisted_reason}
-            <span class="inline-flex" title={formatDelisted(game.delisted_reason, game.delisted_at)}><Badge tone="neutral">Lost</Badge></span>
+<Card padding="none" class="md:rounded-lg lg:rounded-none">
+    <div class="hidden items-center p-3 pr-5 lg:flex">
+        {#if isOwner && canReorder}
+            <div class="mr-3 flex w-8 shrink-0">
+                <DragHandle size="md" class="drag-handle" attachment={isDesktopViewport ? (handleAttachment ?? undefined) : undefined} />
+            </div>
+        {:else}
+            <div class="w-8 shrink-0"></div>
         {/if}
-        {#if game.ratings && game.ratings.length > 0}
-            <Link
-                href={route('reviews.show', game.ratings[0].id)}
-                class="inline-flex hover:opacity-80"
-                title={game.ratings[0].is_reviewed ? 'View review' : 'View rating'}
-            >
-                <Badge tone="warning" size="lg" class="gap-0.5 px-1.5 py-0.5">
-                    <StarIcon class="h-3 w-3 fill-current" />
-                    {game.ratings[0].rating}
-                </Badge>
+
+        <div class="mr-3 w-20 shrink-0">
+            <Link href={route('games.show', game.slug)}>
+                <img src={getOptimizedThumbnail(game)} alt={game.effective_name} class="h-16 w-16 rounded object-cover" loading="lazy" />
             </Link>
-        {/if}
-    </div>
-{/snippet}
-
-{#snippet authorsRow(rowClass: string)}
-    {#if authorsInline}
-        <div class={rowClass} data-entry-authors>
-            <span class="sr-only">Authors: </span>
-            <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-            {@html authorsInline}
         </div>
-    {/if}
-{/snippet}
 
-{#snippet metaRow(rowClass: string)}
-    {#if wordCountLabel || hasCommunityRating}
-        <div class={rowClass}>
-            {#if wordCountLabel}<span class="text-fg-muted">{wordCountLabel}</span>{/if}
-            {#if hasCommunityRating}
-                <Rating score={game.rating_score} count={game.rating_count} />
+        <div class="flex-grow">
+            <div class="flex flex-wrap items-center gap-2">
+                <Link href={route('games.show', game.slug)} class="font-medium break-words text-blue-600 hover:underline dark:text-blue-400">
+                    {game.effective_name}
+                </Link>
+                {#if game.delisted_reason}
+                    <span class="inline-flex" title={formatDelisted(game.delisted_reason, game.delisted_at)}>
+                        <Badge tone="neutral" size="sm">Lost</Badge>
+                    </span>
+                {/if}
+                {#if game.ratings && game.ratings.length > 0}
+                    <Link
+                        href={route('reviews.show', game.ratings[0].id)}
+                        class="inline-flex items-center gap-0.5 rounded bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800 hover:bg-yellow-200 dark:bg-yellow-900 dark:text-yellow-200 dark:hover:bg-yellow-800"
+                        title={game.ratings[0].is_reviewed ? 'View review' : 'View rating'}
+                    >
+                        <StarIcon class="h-3 w-3 fill-current" />
+                        {game.ratings[0].rating}
+                    </Link>
+                {/if}
+            </div>
+            {#if isOwner}
+                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <PrivateTagChips tags={privateTags} />
+                    <span class="text-xs">
+                        <PrivateGameTags gameId={game.id} assigned={privateTags} onChange={(next) => onPrivateTagsChange?.(game.id, next)} />
+                    </span>
+                </div>
+            {/if}
+            {#if userProgress?.personal_notes || entry.personal_notes || entry.notes}
+                <div class="max-w-md truncate text-xs italic">
+                    <span class="text-gray-500 dark:text-gray-400">Public:</span> "{userProgress?.personal_notes ||
+                        entry.personal_notes ||
+                        entry.notes}"
+                </div>
+            {/if}
+            {#if isOwner && entry.private_notes}
+                <div class="mt-1 max-w-md truncate text-xs italic">
+                    <span class="text-blue-500 dark:text-blue-400">Private:</span> "{entry.private_notes}"
+                </div>
             {/if}
         </div>
-    {/if}
-{/snippet}
 
-{#snippet privateTagsRow(rowClass: string)}
-    {#if isOwner}
-        <div class="{rowClass} flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <PrivateTagChips tags={privateTags} />
-            <span class="text-xs">
-                <PrivateGameTags gameId={game.id} assigned={privateTags} onChange={(next) => onPrivateTagsChange(game.id, next)} />
-            </span>
+        <div class="w-52">
+            {#if currentVersion}
+                <div class="border-l-4 pl-3 {hasUpdate ? 'border-yellow-500' : 'border-transparent'}">
+                    v{currentVersion.version}
+                    <span class="text-gray-400">({formatLocalDate(currentVersion.published_at)})</span>
+                    {#if hasUpdate}
+                        <div class="mt-1 text-xs text-yellow-600 dark:text-yellow-400">
+                            Latest: v{game.latest_version?.version}
+                            <span class="text-gray-400">({formatLocalDate(game.latest_version?.published_at)})</span>
+                        </div>
+                        {#if game.latest_version && currentVersion && versionHasCharacterStats[currentVersion.id]}
+                            <Button
+                                type="button"
+                                variant="link"
+                                tone="primary"
+                                size="xs"
+                                class="mt-1"
+                                onclick={() => onCompareVersions(game.id, currentVersion.id, game.latest_version!.id)}
+                            >
+                                <ChevronRightIcon class="mr-1 h-3 w-3" />
+                                Compare changes
+                            </Button>
+                        {/if}
+                    {/if}
+                </div>
+            {:else}
+                <span class="text-xs text-gray-500 dark:text-gray-400">Not started</span>
+            {/if}
         </div>
-    {/if}
-{/snippet}
 
-{#snippet noteLine(label: string, labelClass: string, containerClass: string, notes?: string)}
-    {#if notes}
-        <div class={containerClass}>
-            <span class={labelClass}>{label}:</span> "{notes}"
+        <div class="w-30 text-sm">
+            {userProgress?.started_at || entry.started_at ? formatCalendarDate(userProgress?.started_at || entry.started_at!) : '-'}
         </div>
-    {/if}
-{/snippet}
 
-{#snippet latestUpdateNotice(dateClass: string, compareClass: string)}
-    {#if hasUpdate}
-        <div class="mt-1 text-xs text-amber-600 dark:text-amber-400">
-            Latest: v{game.latest_version?.version}
-            <span class="{dateClass} text-fg-faint">({formatLocalDate(game.latest_version?.published_at)})</span>
-            {#if game.latest_version && currentVersion && versionHasCharacterStats[currentVersion.id]}
+        {#if vnListType === 'custom' || vnListType === 'completed'}
+            <div class="w-28 text-sm">
+                {userProgress?.completed_at || entry.completed_at ? formatCalendarDate(userProgress?.completed_at || entry.completed_at!) : '-'}
+            </div>
+        {/if}
+
+        {#if isOwner}
+            <div class="w-20 space-y-2 text-sm">
                 <Button
                     type="button"
                     variant="link"
                     tone="primary"
-                    size="xs"
-                    class={compareClass}
-                    onclick={() => onCompareVersions(game.id, currentVersion.id, game.latest_version!.id)}
+                    onclick={() => {
+                        if (isEditing) {
+                            onCancelEditing();
+                        } else {
+                            onStartEditing(entry);
+                        }
+                    }}
+                    class="block w-full cursor-pointer text-left text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
                 >
-                    <ChevronRightIcon class="mr-1 h-3 w-3" />
-                    Compare changes
+                    {isEditing ? 'Cancel' : 'Edit'}
                 </Button>
-            {/if}
-        </div>
-    {/if}
-{/snippet}
-
-{#snippet ownerActionButtons(buttonClass: string)}
-    <Button
-        type="button"
-        variant="link"
-        tone="primary"
-        onclick={() => {
-            if (isEditing) {
-                onCancelEditing();
-            } else {
-                onStartEditing(entry);
-            }
-        }}
-        class={buttonClass}
-    >
-        {isEditing ? 'Cancel' : 'Edit'}
-    </Button>
-    {#if moveLists.length > 0}
-        <Button
-            type="button"
-            variant="link"
-            tone="warning"
-            onclick={() => {
-                if (isMoving) {
-                    onCancelMoving();
-                } else {
-                    onStartMoving(entry);
-                }
-            }}
-            class={buttonClass}
-        >
-            {isMoving ? 'Cancel' : 'Move'}
-        </Button>
-    {/if}
-    <Button type="button" variant="link" tone="danger" onclick={() => onRemove(entry.id)} class={buttonClass}>Remove</Button>
-{/snippet}
-
-{#snippet notificationsSwitch()}
-    <Switch
-        checked={userProgress?.is_receiving_updates || false}
-        onchange={() => onToggleNotification(game, !(userProgress?.is_receiving_updates || false))}
-        ariaLabel={userProgress?.is_receiving_updates ? 'Turn off notifications' : 'Turn on notifications'}
-    />
-{/snippet}
-
-{#snippet ownerLeading()}
-    {#if canReorder}
-        <div class="flex w-8 shrink-0">
-            <DragHandle size="md" class="drag-handle" attachment={isDesktopViewport ? (handleAttachment ?? undefined) : undefined} />
-        </div>
-    {:else}
-        <div class="w-8 shrink-0"></div>
-    {/if}
-{/snippet}
-
-<div>
-    <ListRow class="hidden border-b-0 lg:flex" leading={isOwner ? ownerLeading : undefined}>
-        {#snippet media()}
-            <GameImage {game} thumbnailUrl={getGameThumbnail(game)} alt={game.effective_name} class="h-13 w-18 rounded-md border border-border" />
-        {/snippet}
-
-        {#snippet body()}
-            {@render titleRow('content-link break-words')}
-
-            {@render authorsRow('mt-0.5 truncate text-ui leading-snug text-fg-muted')}
-
-            {@render metaRow('mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-ui leading-snug')}
-
-            {@render privateTagsRow('mt-1')}
-
-            {@render noteLine(
-                'Public',
-                'text-fg-faint',
-                'max-w-md truncate text-xs italic',
-                userProgress?.personal_notes || entry.personal_notes || entry.notes,
-            )}
-            {#if isOwner}
-                {@render noteLine('Private', 'font-medium text-fg-muted', 'mt-1 max-w-md truncate text-xs italic', entry.private_notes)}
-            {/if}
-        {/snippet}
-
-        {#snippet aside()}
-            <div class="w-52">
-                {#if currentVersion}
-                    <div class="border-l-4 pl-3 {hasUpdate ? 'border-amber-500' : 'border-transparent'}">
-                        v{currentVersion.version}
-                        <span class="text-fg-faint">({formatLocalDate(currentVersion.published_at)})</span>
-                        {@render latestUpdateNotice('', 'mt-1')}
-                    </div>
-                {:else}
-                    <span class="text-xs text-fg-faint">Not started</span>
+                {#if moveLists.length > 0}
+                    <Button
+                        type="button"
+                        variant="link"
+                        tone="warning"
+                        onclick={() => {
+                            if (isMoving) {
+                                onCancelMoving();
+                            } else {
+                                onStartMoving(entry);
+                            }
+                        }}
+                        class="block w-full cursor-pointer text-left text-yellow-600 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
+                    >
+                        {isMoving ? 'Cancel' : 'Move'}
+                    </Button>
                 {/if}
+                <Button
+                    type="button"
+                    variant="link"
+                    tone="danger"
+                    onclick={() => onRemove(entry.id)}
+                    class="block w-full cursor-pointer text-left text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                >
+                    Remove
+                </Button>
             </div>
 
-            <div class="w-30 text-sm text-fg-muted">
-                {userProgress?.started_at || entry.started_at ? formatCalendarDate(userProgress?.started_at || entry.started_at!) : '-'}
-            </div>
-
-            {#if vnListType === 'custom' || vnListType === 'completed'}
-                <div class="w-28 text-sm text-fg-muted">
-                    {userProgress?.completed_at || entry.completed_at ? formatCalendarDate(userProgress?.completed_at || entry.completed_at!) : '-'}
-                </div>
-            {/if}
-
-            {#if isOwner}
-                <div class="w-20 space-y-2 text-sm">
-                    {@render ownerActionButtons('block w-full cursor-pointer text-left')}
-                </div>
-
+            {#if canReceiveUpdates(game)}
                 <div class="w-30 pr-1">
-                    {#if canReceiveUpdates(game)}
-                        {@render notificationsSwitch()}
-                    {/if}
+                    <Switch
+                        checked={userProgress?.is_receiving_updates || false}
+                        onchange={() => onToggleNotification(game, !(userProgress?.is_receiving_updates || false))}
+                        ariaLabel={userProgress?.is_receiving_updates ? 'Turn off notifications' : 'Turn on notifications'}
+                    />
                 </div>
+            {:else}
+                <div class="w-30 pr-1"></div>
             {/if}
-        {/snippet}
-    </ListRow>
+        {/if}
+    </div>
 
     <div class="relative flex p-4 lg:hidden">
         {#if isOwner && canReorder}
             <div class="absolute top-1/2 -left-1 flex -translate-y-1/2 items-center">
                 <DragHandle
                     size="sm"
-                    class="drag-handle rounded-r-md border border-border bg-surface-alt text-fg-muted"
+                    class="drag-handle rounded-r-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600"
                     attachment={!isDesktopViewport ? (handleAttachment ?? undefined) : undefined}
                 />
             </div>
         {/if}
 
-        <div class="{isOwner && canReorder ? 'pl-5' : ''} flex min-w-0 flex-1 gap-4">
-            <GameImage
-                {game}
-                thumbnailUrl={getGameThumbnail(game)}
-                alt={game.effective_name}
-                class="h-24 w-24 shrink-0 rounded-md border border-border sm:h-32 sm:w-32"
-            />
+        <div class="{isOwner && canReorder ? 'pl-5' : ''} flex gap-4">
+            <Link href={route('games.show', game.slug)}>
+                <img
+                    src={getOptimizedThumbnail(game)}
+                    alt={game.effective_name}
+                    class="{game.platform === 'steam' ? 'object-contain' : 'object-cover'} h-32 w-32 rounded"
+                    loading="lazy"
+                />
+            </Link>
 
-            <div class="min-w-0 flex-1">
-                {@render titleRow('content-link text-lg')}
+            <div class="flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <Link href={route('games.show', game.slug)} class="text-lg font-medium text-blue-600 hover:underline dark:text-blue-400">
+                        {game.effective_name}
+                    </Link>
+                    {#if game.delisted_reason}
+                        <span class="inline-flex" title={formatDelisted(game.delisted_reason, game.delisted_at)}>
+                            <Badge tone="neutral" size="sm">Lost</Badge>
+                        </span>
+                    {/if}
+                    {#if game.ratings && game.ratings.length > 0}
+                        <Link
+                            href={route('reviews.show', game.ratings[0].id)}
+                            class="inline-flex items-center gap-0.5 rounded bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800 hover:bg-yellow-200 dark:bg-yellow-900 dark:text-yellow-200 dark:hover:bg-yellow-800"
+                            title={game.ratings[0].is_reviewed ? 'View review' : 'View rating'}
+                        >
+                            <StarIcon class="h-3 w-3 fill-current" />
+                            {game.ratings[0].rating}
+                        </Link>
+                    {/if}
+                </div>
 
-                {@render authorsRow('mt-1 line-clamp-2 text-xs leading-snug text-fg-muted')}
-
-                {@render metaRow('mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs leading-snug')}
-
-                {@render privateTagsRow('mt-2')}
+                {#if isOwner}
+                    <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <PrivateTagChips tags={privateTags} />
+                        <span class="text-xs">
+                            <PrivateGameTags gameId={game.id} assigned={privateTags} onChange={(next) => onPrivateTagsChange?.(game.id, next)} />
+                        </span>
+                    </div>
+                {/if}
 
                 <div class="mt-2 flex items-center gap-2">
                     {#if currentVersion}
-                        <Badge tone={hasUpdate ? 'warning' : 'neutral'} size="lg" class="mb-1 font-normal">
+                        <span
+                            class="mb-1 rounded-full px-2 py-1 text-xs {hasUpdate
+                                ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300'
+                                : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'}"
+                        >
                             v{currentVersion.version}
-                        </Badge>
+                        </span>
                     {/if}
                 </div>
 
@@ -342,31 +385,96 @@
                             </span>
                         </div>
                     {/if}
-                    {@render latestUpdateNotice('ml-1', 'ml-2')}
+                    {#if hasUpdate}
+                        <div class="mt-1 text-xs text-yellow-600 dark:text-yellow-400">
+                            Latest: v{game.latest_version?.version}
+                            <span class="ml-1 text-gray-400">({formatLocalDate(game.latest_version?.published_at)})</span>
+                            {#if game.latest_version && currentVersion && versionHasCharacterStats[currentVersion.id]}
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    tone="primary"
+                                    size="xs"
+                                    class="ml-2"
+                                    onclick={() => onCompareVersions(game.id, currentVersion.id, game.latest_version!.id)}
+                                >
+                                    <ChevronRightIcon class="mr-1 h-3 w-3" />
+                                    Compare changes
+                                </Button>
+                            {/if}
+                        </div>
+                    {/if}
 
-                    {@render noteLine(
-                        'Public',
-                        'text-fg-faint',
-                        'mt-1 truncate text-xs italic',
-                        userProgress?.personal_notes || entry.personal_notes || entry.notes,
-                    )}
-                    {#if isOwner}
-                        {@render noteLine('Private', 'font-medium text-fg-muted', 'mt-1 truncate text-xs italic', entry.private_notes)}
+                    {#if userProgress?.personal_notes || entry.personal_notes || entry.notes}
+                        <div class="mt-1 truncate text-xs italic">
+                            <span class="text-gray-500 dark:text-gray-400">Public:</span> "{userProgress?.personal_notes ||
+                                entry.personal_notes ||
+                                entry.notes}"
+                        </div>
+                    {/if}
+                    {#if isOwner && entry.private_notes}
+                        <div class="mt-1 truncate text-xs italic">
+                            <span class="text-blue-500 dark:text-blue-400">Private:</span> "{entry.private_notes}"
+                        </div>
                     {/if}
                 </div>
 
                 {#if isOwner}
                     <div class="mt-3 flex flex-col gap-3">
-                        <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                            {@render ownerActionButtons('cursor-pointer px-0')}
+                        <div class="flex space-x-2 text-sm">
+                            <Button
+                                type="button"
+                                variant="link"
+                                tone="primary"
+                                onclick={() => {
+                                    if (isEditing) {
+                                        onCancelEditing();
+                                    } else {
+                                        onStartEditing(entry);
+                                    }
+                                }}
+                                class="cursor-pointer text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                            >
+                                {isEditing ? 'Cancel' : 'Edit'}
+                            </Button>
+                            {#if moveLists.length > 0}
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    tone="warning"
+                                    onclick={() => {
+                                        if (isMoving) {
+                                            onCancelMoving();
+                                        } else {
+                                            onStartMoving(entry);
+                                        }
+                                    }}
+                                    class="cursor-pointer text-yellow-600 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
+                                >
+                                    {isMoving ? 'Cancel' : 'Move'}
+                                </Button>
+                            {/if}
+                            <Button
+                                type="button"
+                                variant="link"
+                                tone="danger"
+                                onclick={() => onRemove(entry.id)}
+                                class="cursor-pointer text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                            >
+                                Remove
+                            </Button>
                         </div>
 
-                        <div class="h-px bg-border"></div>
+                        <div class="h-px bg-gray-200 dark:bg-gray-700"></div>
 
                         {#if canReceiveUpdates(game)}
                             <div class="flex items-center justify-start gap-3">
-                                <span class="text-sm font-medium text-fg">Notifications</span>
-                                {@render notificationsSwitch()}
+                                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Notifications</span>
+                                <Switch
+                                    checked={userProgress?.is_receiving_updates || false}
+                                    onchange={() => onToggleNotification(game, !(userProgress?.is_receiving_updates || false))}
+                                    ariaLabel={userProgress?.is_receiving_updates ? 'Turn off notifications' : 'Turn on notifications'}
+                                />
                             </div>
                         {/if}
                     </div>
@@ -376,33 +484,68 @@
     </div>
 
     {#if isEditing && isOwner}
-        <div class="border-t border-border bg-surface-alt p-4">
+        <div class="border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700">
             <div class="space-y-4">
                 <div
                     class="grid grid-cols-1 gap-4 {vnListType === 'custom' || vnListType === 'completed'
                         ? 'md:grid-cols-2 lg:grid-cols-3'
                         : 'md:grid-cols-2 lg:grid-cols-2'}"
                 >
-                    <Select id="entry-version" bind:value={entryFormData.game_version_id} label="Last Read Version">
-                        <option value="">Not started</option>
-                        {#each game.game_versions || [] as version (version.id)}
-                            <option value={String(version.id)}>{version.version} ({formatLocalDate(version.published_at)})</option>
-                        {/each}
-                    </Select>
-                    <TextInput id="entry-started-at" type="date" bind:value={entryFormData.started_at} label="Started At" />
+                    <div>
+                        <label for="entry-version" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Last Read Version</label>
+                        <select
+                            id="entry-version"
+                            bind:value={entryFormData.game_version_id}
+                            class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        >
+                            <option value="">Not started</option>
+                            {#each game.game_versions || [] as version (version.id)}
+                                <option value={String(version.id)}>{version.version} ({formatLocalDate(version.published_at)})</option>
+                            {/each}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="entry-started-at" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Started At</label>
+                        <input
+                            id="entry-started-at"
+                            type="date"
+                            bind:value={entryFormData.started_at}
+                            class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        />
+                    </div>
                     {#if vnListType === 'custom' || vnListType === 'completed'}
-                        <TextInput id="entry-completed-at" type="date" bind:value={entryFormData.completed_at} label="Completed At" />
+                        <div>
+                            <label for="entry-completed-at" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Completed At</label>
+                            <input
+                                id="entry-completed-at"
+                                type="date"
+                                bind:value={entryFormData.completed_at}
+                                class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                            />
+                        </div>
                     {/if}
                 </div>
 
                 <div>
-                    <Textarea id="entry-public-notes" bind:value={entryFormData.personal_notes} rows={4} label="Public Notes"></Textarea>
-                    <p class="mt-1 text-xs text-fg-muted">These notes will be visible to anyone who can see this list.</p>
+                    <label for="entry-public-notes" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Public Notes</label>
+                    <textarea
+                        id="entry-public-notes"
+                        bind:value={entryFormData.personal_notes}
+                        rows={4}
+                        class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    ></textarea>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">These notes will be visible to anyone who can see this list.</p>
                 </div>
 
                 <div>
-                    <Textarea id="entry-private-notes" bind:value={entryFormData.private_notes} rows={4} label="Private Notes"></Textarea>
-                    <p class="mt-1 text-xs text-fg-muted">These notes will only be visible to you, even if the list is public.</p>
+                    <label for="entry-private-notes" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Private Notes</label>
+                    <textarea
+                        id="entry-private-notes"
+                        bind:value={entryFormData.private_notes}
+                        rows={4}
+                        class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    ></textarea>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">These notes will only be visible to you, even if the list is public.</p>
                 </div>
 
                 <div class="flex justify-end space-x-2">
@@ -434,15 +577,20 @@
     {/if}
 
     {#if isMoving && isOwner && moveLists.length > 0}
-        <div class="border-t border-border bg-surface-alt p-4">
+        <div class="border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700">
             <div class="space-y-4">
                 <div>
-                    <Select id="entry-target-list" bind:value={entryFormData.target_list_id} label="Target List">
+                    <label for="entry-target-list" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Target List</label>
+                    <select
+                        id="entry-target-list"
+                        bind:value={entryFormData.target_list_id}
+                        class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    >
                         <option value="">Select a list...</option>
                         {#each moveLists as list (list.id)}
                             <option value={list.id}>{list.name} ({list.type.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())})</option>
                         {/each}
-                    </Select>
+                    </select>
                 </div>
 
                 <div class="flex justify-end space-x-2">
@@ -460,7 +608,7 @@
                     <Button
                         type="button"
                         variant="solid"
-                        tone="primary"
+                        tone="warning"
                         size="sm"
                         onclick={() => onMoveEntry(entry.id)}
                         disabled={entryFormLoading || !entryFormData.target_list_id}
@@ -472,4 +620,4 @@
             </div>
         </div>
     {/if}
-</div>
+</Card>

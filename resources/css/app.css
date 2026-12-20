@@ -7,71 +7,21 @@
 
 @source '../views';
 
-@theme inline {
-    --color-page: var(--page);
-    --color-surface: var(--surface);
-    --color-surface-alt: var(--surface-alt);
-    --color-ink: var(--ink);
-    --color-border: var(--border);
-    --color-border-strong: var(--border-strong);
-    --color-zine-border: var(--zine-border);
-    --color-fg: var(--text);
-    --color-fg-muted: var(--text-muted);
-    --color-fg-faint: var(--text-faint);
-    --color-border-input: var(--border-input);
-    --color-accent: var(--accent);
-    --color-accent-fg: var(--accent-fg);
-    --color-on-accent: var(--on-accent);
-    --color-accent-secondary: var(--accent-secondary);
-    --color-sticker: var(--sticker);
-    --color-on-sticker: var(--on-sticker);
-    --color-pop-yellow: var(--pop-yellow);
-    --color-pop-pink: var(--pop-pink);
-    --color-pop-blue: var(--pop-blue);
-    --color-pop-mint: var(--pop-mint);
-    --color-pop-violet: var(--pop-violet);
-    --color-on-pop: var(--on-pop);
-    --color-rating: var(--rating);
-}
+/*
+  The default border color has changed to `currentColor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
 
-@theme {
-    --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-    --text-micro: 0.625rem;
-    --text-micro--line-height: 0.875rem;
-    --text-micro--letter-spacing: 0.03em;
-    --text-2xs: 0.6875rem;
-    --text-2xs--line-height: 1rem;
-    --text-ui: 0.8125rem;
-    --text-ui--line-height: 1.25rem;
-    --text-md: 0.9375rem;
-    --text-md--line-height: 1.375rem;
-    --text-md--letter-spacing: -0.01em;
-    --text-title: 1.1875rem;
-    --text-title--line-height: 1.45rem;
-    --text-title--letter-spacing: -0.02em;
-    --text-display: 2rem;
-    --text-display--line-height: 1.08;
-    --text-display--letter-spacing: -0.03em;
-
-    --container-page: 1340px;
-}
-
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
 @layer base {
-    body {
-        font-family: var(--font-sans);
-        background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
-        background-size: 18px 18px;
-    }
-
     *,
     ::after,
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--border);
+        border-color: var(--color-gray-200, currentColor);
     }
 
     button,
@@ -80,188 +30,54 @@
     summary {
         cursor: pointer;
     }
-
-    html:has(dialog:modal) {
-        overflow: hidden;
-        padding-right: var(--page-scrollbar-width, 0px);
-    }
 }
 
 @layer base {
-    /* Outside :focus-visible so transitions don't animate the ring. */
-    :where(a[href], button, input, select, textarea, summary, [role='button'], [role='tab'], [tabindex]:not([tabindex='-1'])) {
-        outline-color: var(--accent-fg);
+    [x-cloak] {
+        display: none !important;
     }
 
     :where(a[href], button, input, select, textarea, summary, [role='button'], [role='tab'], [tabindex]:not([tabindex='-1'])):focus-visible {
-        outline: 2px solid var(--accent-fg) !important;
-        outline-offset: 2px !important;
+        outline: 3px solid #facc15 !important;
+        outline-offset: 3px !important;
+        box-shadow:
+            0 0 0 1px #111827,
+            0 0 0 6px rgb(37 99 235 / 0.65) !important;
+    }
+
+    .dark :where(a[href], button, input, select, textarea, summary, [role='button'], [role='tab'], [tabindex]:not([tabindex='-1'])):focus-visible {
+        outline-color: #fde047 !important;
+        box-shadow:
+            0 0 0 1px #020617,
+            0 0 0 6px rgb(147 197 253 / 0.75) !important;
     }
 }
 
-@utility hit-area {
-    &::before {
-        content: '';
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: max(100%, 44px);
-        height: max(100%, 44px);
-        translate: -50% -50%;
-    }
-}
-
-@utility hit-area-y {
-    &::before {
-        content: '';
-        position: absolute;
-        top: 50%;
-        left: 0;
-        width: 100%;
-        height: max(100%, 44px);
-        translate: 0 -50%;
-    }
-}
-
-@utility content-link {
-    color: var(--text);
-    font-weight: 500;
-    text-decoration-line: underline;
-    text-decoration-color: var(--accent-fg);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.2em;
-    transition:
-        color 120ms,
-        text-decoration-color 120ms;
-
-    &:hover {
-        color: var(--accent-fg);
-        text-decoration-color: currentColor;
-    }
-}
-
-@utility accent-fill {
-    background-color: var(--accent);
-}
-
-@utility accent-glyph {
-    color: var(--accent-fg);
-    fill: var(--accent-fg);
-}
-
-@utility rating-star {
-    color: var(--rating);
-    fill: var(--rating);
-}
-
-@utility accent-underline {
-    &::after {
-        content: '';
-        position: absolute;
-        inset-inline: var(--accent-underline-inset, 0);
-        bottom: 0;
-        height: 4px;
-        border-radius: 2px;
-        background-color: var(--accent);
-    }
-}
-
-@utility zine-shadow-xs {
-    box-shadow: 2px 2px 0 var(--zine-shadow);
-}
-
-@utility zine-shadow-sm {
-    box-shadow: 3px 3px 0 var(--zine-shadow);
-}
-
-@utility zine-shadow {
-    box-shadow: 4px 4px 0 var(--zine-shadow);
-}
-
-@utility zine-press {
-    box-shadow: 3px 3px 0 var(--zine-shadow);
-    transition:
-        transform 90ms ease,
-        box-shadow 90ms ease,
-        background-color 120ms ease,
-        border-color 120ms ease,
-        color 120ms ease;
-
-    &:hover:not(:disabled):not([aria-disabled='true']) {
-        transform: translate(-1px, -1px);
-        box-shadow: 4px 4px 0 var(--zine-shadow);
-    }
-
-    &:active:not(:disabled):not([aria-disabled='true']) {
-        transform: translate(2px, 2px);
-        box-shadow: 1px 1px 0 var(--zine-shadow);
-    }
-}
-
-@utility zine-card-hover {
-    transition:
-        transform 110ms ease,
-        box-shadow 110ms ease,
-        border-color 110ms ease;
-
-    &:hover {
-        transform: translate(-2px, -3px);
-        border-color: var(--accent);
-        box-shadow: 6px 7px 0 var(--accent);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .zine-press:hover,
-    .zine-press:active,
-    .zine-card-hover:hover {
-        transform: none;
-    }
-}
-
-@layer components {
-    .meta-list {
-        display: flex;
-        flex-wrap: wrap;
-        margin-inline-start: -1em;
-        clip-path: inset(0 0 0 1em);
-    }
-
-    .meta-list > *::before {
-        content: '·';
-        display: inline-block;
-        width: 1em;
-        text-align: center;
-        color: var(--text-faint);
-    }
-}
-
+/* Drag and drop cursor styles */
 @layer utilities {
-    .popover-elevated {
-        background-color: var(--surface);
-        border-width: 2px;
-        border-color: var(--zine-border);
-        box-shadow: 4px 4px 0 var(--zine-shadow);
+    .cursor-grab {
+        cursor: grab;
     }
 
-    .dark .popover-elevated {
-        background-color: var(--surface);
-        border-color: var(--zine-border);
-        box-shadow: 5px 5px 0 var(--zine-shadow);
+    .cursor-grabbing {
+        cursor: grabbing;
     }
 
-    .popover-row-hover:hover,
-    .popover-row-hover:focus-visible {
-        background-color: var(--surface-alt);
+    .active\:cursor-grabbing:active {
+        cursor: grabbing;
     }
 
-    .dark .popover-row-hover:hover,
-    .dark .popover-row-hover:focus-visible {
-        background-color: rgb(255 255 255 / 0.07);
-    }
-
-    .scrollbar-none {
-        scrollbar-width: none;
+    /* Screen reader only - visually hidden but accessible */
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
     }
 }
 
@@ -306,7 +122,11 @@
     padding: 0.5rem 0.75rem;
     overflow-wrap: anywhere;
     vertical-align: top;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--color-gray-300);
+}
+
+.dark .fvn-review :is(th, td) {
+    border-color: var(--color-gray-600);
 }
 
 .game_description.prose pre {
@@ -315,6 +135,7 @@
     overflow-x: visible;
 }
 
+/* Keep imported creator layouts inside the game description on narrow screens. */
 .game_description {
     min-width: 0;
     max-width: 100%;
@@ -326,42 +147,7 @@
     box-sizing: border-box;
 }
 
-.game_description.prose {
-    --tw-prose-body: var(--text-muted);
-    --tw-prose-headings: var(--text);
-    --tw-prose-lead: var(--text-muted);
-    --tw-prose-links: var(--accent-fg);
-    --tw-prose-bold: var(--text);
-    --tw-prose-counters: var(--text-faint);
-    --tw-prose-bullets: var(--text-faint);
-    --tw-prose-hr: var(--border);
-    --tw-prose-quotes: var(--text);
-    --tw-prose-quote-borders: var(--border-strong);
-    --tw-prose-captions: var(--text-faint);
-    --tw-prose-code: var(--text);
-    --tw-prose-th-borders: var(--border-strong);
-    --tw-prose-td-borders: var(--border);
-}
-
-.game_description.prose :where(a) {
-    text-decoration-color: var(--accent-fg);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.2em;
-}
-
-.game_description [class*='text-gray-'] {
-    color: inherit;
-}
-
-.game_description :is(th, h1, h2, h3, h4, h5, h6)[class*='text-gray-'] {
-    color: var(--text);
-}
-
-.game_description [class*='divide-gray-'] > * + *,
-.game_description [class*='border-gray-'] {
-    border-color: var(--border);
-}
-
+/* TinyMCE Editor Improvements */
 .tox-tinymce {
     min-height: 600px !important;
 }
@@ -383,6 +169,7 @@
     min-height: 170px !important;
 }
 
+/* Ensure editor container has enough space */
 .game-page-editor .tox-tinymce {
     border-radius: 0.5rem;
     box-shadow:
@@ -390,26 +177,38 @@
         0 1px 2px 0 rgba(0, 0, 0, 0.06);
 }
 
-.tox-tinymce {
-    border-color: var(--border) !important;
+/* Dark mode adjustments */
+.dark .tox-tinymce {
+    border-color: #4b5563;
 }
 
-:root {
-    color-scheme: light;
-}
-
-.dark {
+/* Global dark theme form controls */
+.dark input,
+.dark select,
+.dark textarea {
     color-scheme: dark;
 }
 
+/* Media query fallback for system dark mode preference */
+@media (prefers-color-scheme: dark) {
+    input,
+    select,
+    textarea {
+        color-scheme: dark;
+    }
+}
+
+/* Calendar icon pointer cursor */
 input[type='datetime-local']::-webkit-calendar-picker-indicator {
     cursor: pointer;
 }
 
+/* Improve editor content area spacing and readability */
 .tox-edit-area__iframe {
     padding: 0 !important;
 }
 
+/* Better line spacing in the editor content */
 .mce-content-body {
     line-height: 1.8 !important;
     font-size: 16px !important;
@@ -465,7 +264,7 @@ input[type='datetime-local']::-webkit-calendar-picker-indicator {
 }
 
 .spoiler:focus-visible {
-    outline: 2px solid var(--accent-fg);
+    outline: 2px solid #3b82f6;
     outline-offset: 2px;
 }
 

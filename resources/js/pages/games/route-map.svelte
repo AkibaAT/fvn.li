@@ -22,24 +22,17 @@
         getParallelEdgeLanes,
         type VisualRouteEdge,
     } from '@/utils/route-map';
-    import { getErrorMessage } from '@/utils/async-action.svelte';
     import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-    import { page, router } from '@inertiajs/svelte';
-    import { onMount, untrack } from 'svelte';
+    import { router } from '@inertiajs/svelte';
+    import { untrack } from 'svelte';
 
     const getColorMode = (): 'light' | 'dark' =>
         typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 
-    let colorMode = $state<'light' | 'dark'>('light');
+    let colorMode = $state<'light' | 'dark'>(getColorMode());
 
     $effect(() => {
-        if (typeof document === 'undefined') {
-            return;
-        }
-
-        colorMode = getColorMode();
-
-        if (typeof MutationObserver === 'undefined') {
+        if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
             return;
         }
 
@@ -62,10 +55,10 @@
         metaTags,
     }: RouteMapPageProps = $props();
 
-    let routeGraph = $state.raw<RouteGraphData>(untrack(() => initialGraph));
-    let selectedVersionId = $state<number>(untrack(() => currentVersion?.id ?? 0));
-    let selectedLanguage = $state<string | null>(untrack(() => currentLanguage ?? null));
-    let visibleLanguages = $state<string[]>(untrack(() => [...(availableLanguages ?? [])]));
+    let routeGraph = $state<RouteGraphData>((() => $state.snapshot(initialGraph) as RouteGraphData)());
+    let selectedVersionId = $state<number>((() => $state.snapshot(currentVersion)?.id ?? 0)());
+    let selectedLanguage = $state<string | null>((() => $state.snapshot(currentLanguage) ?? null)());
+    let visibleLanguages = $state<string[]>((() => [...($state.snapshot(availableLanguages) ?? [])])());
     let selectedNodeId = $state<string | null>(null);
     let isLoading = $state(false);
     let graphError = $state<string | null>(null);
@@ -73,14 +66,10 @@
     let graphGeneration = 0;
     let searchQuery = $state('');
     let showSidebar = $state(false);
-    let includeUnreachable = $state<boolean>(untrack(() => Boolean(initialIncludeUnreachable || initialGraph?.includes_unreachable)));
-    let navigationTarget = $state<string | null>(
-        untrack(() => {
-            const url = page.url ?? '';
-            const queryIdx = url.indexOf('?');
-            return queryIdx >= 0 ? new URLSearchParams(url.slice(queryIdx + 1)).get('target') : null;
-        }),
+    let includeUnreachable = $state<boolean>(
+        (() => Boolean($state.snapshot(initialIncludeUnreachable) || ($state.snapshot(initialGraph) as RouteGraphData)?.includes_unreachable))(),
     );
+    let navigationTarget = $state<string | null>(typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('target') : null);
     let routePreferences = $state<RoutePreference[]>([]);
     let preferenceVariable = $state('');
     let preferenceMode = $state<RoutePreference['mode']>('maximize');
@@ -90,24 +79,24 @@
 
     // Web worker for pathfinding (prevents UI freezing on large graphs).
     // The manager is a module-level singleton that outlives Inertia page
-    // navigations, so drop any cached paths on mount (client-only).
+    // navigations, so drop any cached paths from a previously viewed graph.
     const pathfinder = usePathfinderWorker();
-    onMount(() => {
-        pathfinder.clearCache();
-    });
+    pathfinder.clearCache();
     let navigationPath = $state<Array<{ nodeId: string; edge: RouteEdge | null }> | null>(null);
     let isCalculatingPath = $state(false);
     let saveUploadError = $state<string | null>(null);
     let pathRequestSequence = 0;
     let layoutVersion = $state(0);
 
-    const seenNodeStyle = 'background:var(--rm-seen-bg);border:1px solid var(--rm-seen-border);border-radius:8px;';
-    const partiallySeenNodeStyle = 'background:var(--rm-partial-bg);border:1px solid var(--rm-partial-border);border-radius:8px;';
-    const pathNodeStyle = 'background:var(--rm-path-bg);border:1px solid var(--rm-path-border);border-radius:8px;';
+    const seenNodeStyle =
+        'background:var(--rm-seen-bg);border:2px solid var(--rm-seen-border);border-radius:6px;box-shadow:0 0 0 1px var(--rm-seen-shadow);';
+    const partiallySeenNodeStyle =
+        'background:var(--rm-partial-bg);border:2px solid var(--rm-partial-border);border-radius:6px;box-shadow:0 0 0 1px var(--rm-partial-shadow);';
+    const pathNodeStyle = 'background:var(--rm-path-bg);border:2px solid var(--rm-path-border);border-radius:6px;';
     const choiceNodeStyle =
-        'background:var(--xy-node-choice-bg, #fef3c7);border:1px solid var(--xy-node-choice-border, #f59e0b);border-radius:8px;font-size:12px;';
-    const selectedNodeStyle = 'border:2px solid #0ea5e9;';
-    const connectedNodeStyle = 'border:1px solid #0ea5e9;';
+        'background:var(--xy-node-choice-bg, #fef3c7);border:2px solid var(--xy-node-choice-border, #f59e0b);border-radius:16px;font-size:12px;';
+    const selectedNodeStyle = 'box-shadow:0 0 0 3px rgba(14, 165, 233, 0.35);border:2px solid #0ea5e9;';
+    const connectedNodeStyle = 'box-shadow:0 0 0 2px rgba(14, 165, 233, 0.18);border:2px solid rgba(14, 165, 233, 0.75);';
     const dimmedNodeStyle = 'opacity:0.15;';
     const mutedNodeStyle = 'opacity:0.2;';
     const highlightedEdgeStyle = 'stroke:var(--rm-path-border);stroke-width:3;';
@@ -517,7 +506,7 @@
             saveUploadError = null;
         } catch (error) {
             if (generation !== graphGeneration) return;
-            graphError = getErrorMessage(error, 'Unable to load the route map.');
+            graphError = error instanceof Error ? error.message : 'Unable to load the route map.';
             failedGraphRequest = { versionId: targetVersion, includeUnreachable: shouldIncludeUnreachable };
         } finally {
             if (generation === graphGeneration) isLoading = false;
@@ -581,7 +570,7 @@
                 seenNodeIds.add(label);
             }
         } catch (error) {
-            saveUploadError = getErrorMessage(error, 'Failed to parse save file');
+            saveUploadError = error instanceof Error ? error.message : 'Failed to parse save file';
         } finally {
             isUploadingSave = false;
         }
@@ -775,14 +764,11 @@
 <SeoHead {metaTags} />
 
 {#if graphError}
-    <div
-        role="alert"
-        class="flex items-center gap-3 rounded-lg border border-red-600/40 bg-red-50 p-4 text-red-800 dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-200"
-    >
+    <div role="alert" class="flex items-center gap-3 bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
         <span>{graphError} The previous route map is still displayed.</span>
         <button
             type="button"
-            class="rounded-md border border-border-strong px-3 py-1 text-fg transition-colors hover:border-fg"
+            class="rounded border px-3 py-1"
             onclick={() => failedGraphRequest && loadGraph(failedGraphRequest.versionId, failedGraphRequest.includeUnreachable)}
         >
             Retry

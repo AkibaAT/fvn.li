@@ -42,34 +42,15 @@
     }
 
     onMount(() => {
-        let disposed = false;
-        const onScriptLoad = () => {
-            if (!disposed) {
-                initEditor();
-            }
-        };
-
-        let existingScript: HTMLScriptElement | null = null;
-
-        if ((window as any).tinymce) {
+        // Dynamically load TinyMCE from self-hosted assets
+        const script = document.createElement('script');
+        script.src = '/assets/tinymce/tinymce.min.js';
+        script.onload = () => {
             initEditor();
-        } else {
-            existingScript = document.querySelector<HTMLScriptElement>('script[data-tinymce-script="true"]');
-            if (existingScript) {
-                existingScript.addEventListener('load', onScriptLoad, { once: true });
-            } else {
-                const script = document.createElement('script');
-                script.src = '/assets/tinymce/tinymce.min.js';
-                script.dataset.tinymceScript = 'true';
-                script.addEventListener('load', onScriptLoad, { once: true });
-                document.head.appendChild(script);
-                existingScript = script;
-            }
-        }
+        };
+        document.head.appendChild(script);
 
         return () => {
-            disposed = true;
-            existingScript?.removeEventListener('load', onScriptLoad);
             if (editorInstance) {
                 editorInstance.destroy();
                 editorInstance = null;
@@ -80,16 +61,6 @@
     function initEditor() {
         const tinymce = (window as any).tinymce;
         if (!tinymce) return;
-
-        const rootStyle = getComputedStyle(document.documentElement);
-        const token = (name: string) => rootStyle.getPropertyValue(`--${name}`).trim();
-        const surface = token('surface');
-        const surfaceAlt = token('surface-alt');
-        const text = token('text');
-        const textMuted = token('text-muted');
-        const border = token('border');
-        const borderStrong = token('border-strong');
-        const accentFg = token('accent-fg');
 
         tinymce.init({
             target: editorEl,
@@ -157,8 +128,8 @@
                     font-size: 1rem;
                     line-height: 1.75;
                     margin: 0.75rem;
-                    background-color: ${surface};
-                    color: ${text};
+                    background-color: var(--color-editor-background);
+                    color: var(--color-editor-text);
                 }
                 p {
                     margin-top: 1.25em;
@@ -202,32 +173,32 @@
                     border-collapse: collapse;
                 }
                 table td, table th {
-                    border: 1px solid ${border};
+                    border: 1px solid var(--color-editor-toolbar-border);
                     padding: 8px;
-                    background-color: ${surfaceAlt};
+                    background-color: var(--color-editor-toolbar-background);
                 }
                 a {
-                    color: ${accentFg};
+                    color: var(--color-editor-link);
                 }
                 code {
-                    background-color: ${surfaceAlt};
-                    color: ${text};
+                    background-color: var(--color-editor-content-background);
+                    color: var(--color-editor-content-text);
                     padding: 2px 4px;
                     border-radius: 3px;
                 }
                 pre {
-                    background-color: ${surfaceAlt};
-                    color: ${text};
+                    background-color: var(--color-editor-content-background);
+                    color: var(--color-editor-content-text);
                     padding: 1rem;
                     border-radius: 6px;
-                    border: 1px solid ${border};
+                    border: 1px solid var(--color-editor-content-border);
                 }
                 blockquote {
-                    border-left: 4px solid ${borderStrong};
+                    border-left: 4px solid var(--color-editor-blockquote-border);
                     padding-left: 1rem;
                     margin-left: 0;
                     font-style: italic;
-                    color: ${textMuted};
+                    color: var(--color-editor-pre-text);
                 }
                 .spoiler {
                     background-color: #fef3c7;

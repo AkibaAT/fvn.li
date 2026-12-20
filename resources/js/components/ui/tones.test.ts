@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { formatListType, listTypeDotClass, listTypeIcon, listTypeLabel, listTypeTone } from './tones';
+import { formatListType, listTypeBorderClass, listTypeDotClass, listTypeIcon, listTypeLabel, listTypeTone } from './tones';
 import ClipboardIcon from '@/components/icons/Clipboard.svelte';
 
 describe('list type tones', () => {
@@ -7,11 +7,8 @@ describe('list type tones', () => {
         expect(listTypeTone('unknown')).toBe('neutral');
         expect(listTypeLabel('unknown')).toBe('Custom');
         expect(listTypeIcon(undefined)).toBe(ClipboardIcon);
-        expect(listTypeDotClass(undefined)).toBe('bg-border-strong');
-    });
-
-    test('uses the accent for reading lists', () => {
-        expect(listTypeDotClass('reading')).toBe('accent-fill');
+        expect(listTypeBorderClass('unknown')).toBe('border-gray-500');
+        expect(listTypeDotClass(undefined)).toBe('bg-gray-500');
     });
 
     test('formats custom list type names', () => {

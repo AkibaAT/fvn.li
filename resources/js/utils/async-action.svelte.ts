@@ -1,7 +1,7 @@
 import { toast } from './toast';
 
 /** Uniform error extraction: real Error message when present, fallback otherwise. */
-export function getErrorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
+function getErrorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
     return error instanceof Error && error.message ? error.message : fallback;
 }
 

@@ -17,7 +17,7 @@ async function awayBack(page) {
     await page.goBack();
 }
 async function lists(page) {
-    await page.getByRole('button', { name: /^(Add to|Edit) Lists$/ }).click();
+    await page.getByRole('button', { name: /^(Add to|Manage in) Lists$/ }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: 'Reading Remove', exact: true })).toBeVisible();
     return dialog;
@@ -88,14 +88,14 @@ test('saved custom description survives Back and resave', async ({ page }, info)
 
 test('game detail initializes notification and membership controls from saved data', async ({ page }, info) => {
     await page.goto(`/games?noDefaults=1&search=${encodeURIComponent(f.originalName)}`);
-    await expect(page.getByRole('button', { name: 'Edit Lists', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Manage in Lists', exact: true })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Notifications on', exact: true })).toBeChecked();
     await page.goto(`/games/${f.slug}`);
-    await expect(page.getByRole('button', { name: 'Edit Lists', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Manage in Lists', exact: true })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Notifications on', exact: true })).toBeChecked();
     await shot(page, info, 'incorrect-detail-progress');
     const state = await (await page.request.get(`/browser-api/user-progress/${f.gameId}/status`)).json();
-    expect(state).toMatchObject({ success: true, is_receiving_updates: true });
+    expect(state).toMatchObject({ success: true, receive_updates: true });
     await lists(page);
 });
 
@@ -225,6 +225,6 @@ test('visitor display choices persist in click order', async ({ page }, info) =>
             return d.data.current_view_mode;
         })
         .toBe('original');
-    await expect(page.getByTitle('Show visitors original itch.io content', { exact: true })).toHaveClass(/bg-accent/);
+    await expect(page.getByTitle('Show visitors original itch.io content', { exact: true })).toHaveClass(/bg-blue-600/);
     await shot(page, info, 'saved-visitor-mode');
 });

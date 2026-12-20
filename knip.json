@@ -6,6 +6,9 @@
   "project": [
     "resources/js/**/*.{ts,svelte}"
   ],
+  "ignoreBinaries": [
+    "php"
+  ],
   "ignoreDependencies": [
     "@tailwindcss/typography",
     "flag-icons",

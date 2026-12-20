@@ -1,12 +1,6 @@
-import { page, router } from '@inertiajs/svelte';
+import { router } from '@inertiajs/svelte';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
-import type { DelistedReason } from '@/types/game';
-import { formatAuthorsInline, getGameThumbnail } from '@/utils/game-card-display';
-import { usePlatformIcons, type GameCardPlatform } from './usePlatformIcons';
-import { useStorePlatformIcons } from './useStorePlatformIcons';
-
-/** Inertia shared auth prop; the cards only check for a signed-in user. */
-type GameCardAuth = { user?: unknown };
+import type { GameCardPlatform } from './usePlatformIcons';
 
 export interface GameCardGame {
     id: number;
@@ -23,7 +17,7 @@ export interface GameCardGame {
     }>;
     english_word_count?: number | null;
     primary_word_count?: number | null;
-    primary_language_name?: string | null;
+    primary_language_label?: string | null;
     initially_published_at?: string | null;
     latest_version_published_at?: string | null;
     rating_score?: number | null;
@@ -32,8 +26,6 @@ export interface GameCardGame {
     is_paid?: boolean;
     has_demo?: boolean;
     is_on_sale?: boolean;
-    delisted_at?: string | null;
-    delisted_reason?: DelistedReason | null;
     platform?: 'itch_io' | 'steam' | 'other';
     is_windows?: boolean;
     is_linux?: boolean;
@@ -53,6 +45,8 @@ export interface GameCardGame {
         is_receiving_updates: boolean;
     }>;
     user_private_tags?: Array<{ id: number; name: string }>;
+    delisted_at?: string | null;
+    delisted_reason?: string | null;
     user_list_memberships?: Array<{
         list_id: number;
         name: string;
@@ -74,7 +68,6 @@ export interface GameCardProps {
     showPaid?: boolean;
     showDemo?: boolean;
     showSale?: boolean;
-    showLost?: boolean;
     ignoredGameIds?: number[];
     onTagClick?: (tagId: string) => void;
     onPlatformClick?: (platform: GameCardPlatform) => void;
@@ -85,21 +78,37 @@ export interface GameCardProps {
     onPaidToggle?: () => void;
     onDemoToggle?: () => void;
     onSaleToggle?: () => void;
-    onLostToggle?: () => void;
 }
 
-export function useGameCard(props: GameCardProps) {
-    const { getSupportedPlatforms } = usePlatformIcons();
-    const { getStorePlatformFromString } = useStorePlatformIcons();
+export function useGameCard({
+    game,
+    selectedTags,
+    onTagClick,
+    onPlatformClick,
+    onLanguageClick,
+    onStatusClick,
+    onStorePlatformClick,
+    onNsfwToggle,
+    onPaidToggle,
+    onDemoToggle,
+    onSaleToggle,
+}: GameCardProps) {
+    const getThumbnailUrl = (): string | null => {
+        if (game.optimized_thumbnails?.default?.path) {
+            return `/storage/${game.optimized_thumbnails.default.path}`;
+        }
 
-    // Session/state and derived display data stay $derived because Inertia
-    // partial reloads update props without remounting cards.
-    const thumbnailUrl = $derived(getGameThumbnail(props.game) || null);
-    const authorsInlineHtml = $derived(formatAuthorsInline(props.game.authors));
-    const auth = $derived(page.props.auth as GameCardAuth | undefined);
-    const isIgnored = $derived(props.ignoredGameIds?.includes(props.game.id) || false);
-    const supportedPlatforms = $derived(getSupportedPlatforms(props.game));
-    const storePlatform = $derived(props.game.platform ? getStorePlatformFromString(props.game.platform) : 'itch_io');
+        return null;
+    };
+
+    // Authors formatting
+    const authorsInlineHtml = game.authors
+        ? game.authors
+              .replace(/<br\s*\/?>(\s*)/gi, ' ')
+              .replace(/\n+/g, ' ')
+              .replace(/\s{2,}/g, ' ')
+              .trim()
+        : '';
 
     // Navigation helpers
     const navigateWith = (params: Record<string, string | string[] | boolean>) => {
@@ -115,91 +124,67 @@ export function useGameCard(props: GameCardProps) {
     };
 
     const handleTag = (id: number) => {
-        if (props.onTagClick) return props.onTagClick(String(id));
+        if (onTagClick) return onTagClick(String(id));
         navigateWith({ selectedTags: [String(id)] });
     };
 
     const handlePlatform = (platform: GameCardPlatform) => {
-        if (props.onPlatformClick) return props.onPlatformClick(platform);
+        if (onPlatformClick) return onPlatformClick(platform);
         navigateWith({ selectedPlatforms: [platform] });
     };
 
     const handleLanguage = (iso: string) => {
-        if (props.onLanguageClick) return props.onLanguageClick(iso);
+        if (onLanguageClick) return onLanguageClick(iso);
         navigateWith({ selectedLanguages: [iso] });
     };
 
     const handleStatus = (status: string) => {
-        if (props.onStatusClick) return props.onStatusClick(status);
+        if (onStatusClick) return onStatusClick(status);
         navigateWith({ selectedStatuses: [status] });
     };
 
     const handleStorePlatform = (platform: string) => {
-        if (props.onStorePlatformClick) return props.onStorePlatformClick(platform);
+        if (onStorePlatformClick) return onStorePlatformClick(platform);
         navigateWith({ selectedStorePlatforms: [platform] });
     };
 
     const handleNsfwToggle = () => {
-        if (props.onNsfwToggle) return props.onNsfwToggle();
+        if (onNsfwToggle) return onNsfwToggle();
         navigateWith({ nsfw: true });
     };
 
     const handlePaidToggle = () => {
-        if (props.onPaidToggle) return props.onPaidToggle();
+        if (onPaidToggle) return onPaidToggle();
         navigateWith({ showPaid: true });
     };
 
     const handleDemoToggle = () => {
-        if (props.onDemoToggle) return props.onDemoToggle();
+        if (onDemoToggle) return onDemoToggle();
         navigateWith({ showDemo: true });
     };
 
     const handleSaleToggle = () => {
-        if (props.onSaleToggle) return props.onSaleToggle();
+        if (onSaleToggle) return onSaleToggle();
         navigateWith({ showSale: true });
     };
 
-    const handleLostToggle = () => {
-        if (props.onLostToggle) return props.onLostToggle();
-        navigateWith({ showLost: true });
-    };
-
     // Tag ordering and state
-    const orderedTags = $derived(
-        props.game.tags && props.game.tags.length > 0
-            ? [...props.game.tags].sort((a, b) => {
-                  const aSelected = props.selectedTags?.includes(String(a.id)) ?? false;
-                  const bSelected = props.selectedTags?.includes(String(b.id)) ?? false;
+    const orderedTags =
+        game.tags && game.tags.length > 0
+            ? [...game.tags].sort((a, b) => {
+                  const aSelected = selectedTags?.includes(String(a.id)) ?? false;
+                  const bSelected = selectedTags?.includes(String(b.id)) ?? false;
                   if (aSelected === bSelected) return 0;
                   return aSelected ? -1 : 1;
               })
-            : [],
-    );
+            : [];
 
     return {
         // Image handling
-        get thumbnailUrl() {
-            return thumbnailUrl;
-        },
+        thumbnailUrl: getThumbnailUrl(),
 
         // Content
-        get authorsInlineHtml() {
-            return authorsInlineHtml;
-        },
-
-        // Session/state
-        get auth() {
-            return auth;
-        },
-        get isIgnored() {
-            return isIgnored;
-        },
-        get supportedPlatforms() {
-            return supportedPlatforms;
-        },
-        get storePlatform() {
-            return storePlatform;
-        },
+        authorsInlineHtml,
 
         // Navigation handlers
         handleTag,
@@ -211,11 +196,8 @@ export function useGameCard(props: GameCardProps) {
         handlePaidToggle,
         handleDemoToggle,
         handleSaleToggle,
-        handleLostToggle,
 
         // Tags
-        get orderedTags() {
-            return orderedTags;
-        },
+        orderedTags,
     };
 }

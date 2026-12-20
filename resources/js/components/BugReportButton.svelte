@@ -1,9 +1,8 @@
 <script lang="ts">
-    import { toast } from '@/utils/toast';
     import ExclamationCircleIcon from '@/components/icons/ExclamationCircle.svelte';
     import { submitBugReport } from '@/api';
-    import { Link, usePage } from '@inertiajs/svelte';
-    import { useAsyncAction } from '@/utils/async-action.svelte';
+    import { usePage } from '@inertiajs/svelte';
+    import { notify } from '@/components/Toast.svelte';
     import { Alert, Button, Dialog, TextInput, Textarea } from '@/components/ui';
 
     interface User {
@@ -13,7 +12,7 @@
 
     let isOpen = $state(false);
     let description = $state('');
-    const submitAction = useAsyncAction();
+    let isSubmitting = $state(false);
     let pageInfo = $state({
         url: '',
         title: '',
@@ -44,29 +43,32 @@
         e.preventDefault();
 
         if (!user) {
-            toast.error('You must be logged in to submit a bug report.');
+            notify('You must be logged in to submit a bug report.', 'error');
             return;
         }
 
         if (description.trim().length < 10) {
-            toast.error('Please provide a more detailed description (at least 10 characters).');
+            notify('Please provide a more detailed description (at least 10 characters).', 'error');
             return;
         }
 
-        const message = await submitAction.run(
-            () =>
-                submitBugReport({
-                    page_url: pageInfo.url,
-                    page_title: pageInfo.title,
-                    description: description.trim(),
-                    request_parameters: pageInfo.params,
-                }),
-            { fallbackError: 'An error occurred while submitting the bug report.' },
-        );
-        if (!message) return;
-        toast.success(message);
-        description = '';
-        isOpen = false;
+        isSubmitting = true;
+
+        try {
+            const message = await submitBugReport({
+                page_url: pageInfo.url,
+                page_title: pageInfo.title,
+                description: description.trim(),
+                request_parameters: pageInfo.params,
+            });
+            notify(message, 'success');
+            description = '';
+            isOpen = false;
+        } catch (error) {
+            notify(error instanceof Error ? error.message : 'An error occurred while submitting the bug report.', 'error');
+        } finally {
+            isSubmitting = false;
+        }
     }
 
     function closeDialog() {
@@ -79,7 +81,7 @@
     onclick={() => (isOpen = true)}
     variant="ghost"
     tone="neutral"
-    class="text-white/75 hover:bg-white/10 hover:text-pop-yellow"
+    class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
     aria-label="Report a bug"
     title="Report a bug"
 >
@@ -92,7 +94,7 @@
         {#if !user}
             <Alert class="mb-4" role="status">
                 You must be logged in to submit a bug report. Please
-                <Link href={route('login')} class="font-medium underline hover:no-underline">log in</Link>
+                <a href={route('login')} class="font-medium underline hover:no-underline"> log in </a>
                 to continue.
             </Alert>
         {/if}
@@ -104,15 +106,15 @@
             readonly
             label="Page URL"
             fieldClass="mb-4"
-            class="bg-surface-alt text-fg-muted"
+            class="bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
         />
 
         {#if Object.keys(pageInfo.params).length > 0}
             <div class="mb-4">
-                <p class="mb-1 block text-sm font-medium text-fg-muted">Page Parameters</p>
-                <div class="rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm">
+                <p class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Page Parameters</p>
+                <div class="rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700">
                     {#each Object.entries(pageInfo.params) as [key, value] (key)}
-                        <div class="text-fg-muted">
+                        <div class="text-gray-600 dark:text-gray-300">
                             <span class="font-medium">{key}:</span>
                             {value}
                         </div>
@@ -136,8 +138,8 @@
 
         <div class="flex justify-end gap-3">
             <Button type="button" onclick={closeDialog} variant="outline" tone="neutral">Cancel</Button>
-            <Button type="submit" disabled={submitAction.isLoading || !user} loading={submitAction.isLoading}>
-                {submitAction.isLoading ? 'Submitting...' : 'Submit Report'}
+            <Button type="submit" disabled={isSubmitting || !user} loading={isSubmitting}>
+                {isSubmitting ? 'Submitting...' : 'Submit Report'}
             </Button>
         </div>
     </form>

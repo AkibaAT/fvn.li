@@ -19,7 +19,7 @@ use Inertia\Response;
 
 class HomeController extends Controller
 {
-    private const TEASER_LIMIT = 6;
+    private const TEASER_LIMIT = 4;
 
     private const TEASER_SECTIONS = [
         'recentlyAdded' => 'first_visible_at',
@@ -79,6 +79,7 @@ class HomeController extends Controller
         );
 
         return Inertia::render('home', [
+            'stats' => $stats,
             'teasers' => $teasers,
             'metaTags' => $metaTags->toArray(),
             'ignoredGameIds' => $ignoredGameIds,

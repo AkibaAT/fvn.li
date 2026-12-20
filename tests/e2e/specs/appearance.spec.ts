@@ -13,7 +13,8 @@ test('appearance cookie wins over stale local storage before first paint', async
         },
     ]);
 
-    await page.goto('/');
+    const response = await page.goto('/');
+    expect(await response?.text()).toMatch(/<html[^>]+class="dark"/);
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     const appearanceIcons = page.getByRole('button', { name: 'Change appearance' }).locator('svg');
     await expect(appearanceIcons.nth(0)).toBeHidden();

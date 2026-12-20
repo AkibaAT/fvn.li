@@ -1,37 +1,23 @@
-<script lang="ts" module>
+<script lang="ts">
+    import { onMount, onDestroy, untrack } from 'svelte';
     import {
         BarController,
         BarElement,
         CategoryScale,
         Chart as ChartJS,
-        Filler,
+        type ChartData,
+        type ChartOptions,
         Legend,
         LineController,
         LinearScale,
         LineElement,
+        type Plugin,
         PointElement,
         Title,
         Tooltip,
     } from 'chart.js';
 
-    ChartJS.register(
-        BarController,
-        BarElement,
-        CategoryScale,
-        Filler,
-        Legend,
-        LineController,
-        LinearScale,
-        LineElement,
-        PointElement,
-        Title,
-        Tooltip,
-    );
-</script>
-
-<script lang="ts">
-    import { onMount, onDestroy, untrack } from 'svelte';
-    import type { ChartData, ChartOptions, Plugin } from 'chart.js';
+    ChartJS.register(BarController, BarElement, CategoryScale, Legend, LineController, LinearScale, LineElement, PointElement, Title, Tooltip);
 
     let {
         type = 'line',
@@ -64,7 +50,7 @@
 
     let canvasRef: HTMLCanvasElement;
     let chart: ChartJS | null = null;
-    let mounted = false;
+    let mounted = $state(false);
 
     onMount(() => {
         chart = new ChartJS(canvasRef, {
@@ -84,7 +70,7 @@
 
         // Read chart without tracking to avoid circular dependency
         const c = untrack(() => chart);
-        if (!c || !mounted) return;
+        if (!c || !untrack(() => mounted)) return;
 
         c.data = newData;
         if (c.options && newOptions) {

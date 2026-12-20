@@ -1,20 +1,54 @@
-/** Where a game is hosted or sold, independent of the OS it runs on. */
+/**
+ * Hook for store platform icons (itch.io, Steam, other)
+ * These represent where the game is hosted/sold, not what OS it runs on
+ */
+
 export type StorePlatform = 'itch_io' | 'steam' | 'other';
 
-const STORE_PLATFORM_TITLES: Record<StorePlatform, string> = {
-    itch_io: 'itch.io',
-    steam: 'Steam',
-    other: 'Other Platform',
-};
+export interface StorePlatformIconMeta {
+    color: string;
+    title: string;
+    label: string;
+}
 
 export function useStorePlatformIcons() {
-    const getStorePlatformIcon = (platform: StorePlatform) => ({ title: STORE_PLATFORM_TITLES[platform] });
+    const storePlatformIcons: Record<StorePlatform, StorePlatformIconMeta> = {
+        itch_io: {
+            color: 'text-orange-700 dark:text-orange-300',
+            title: 'itch.io',
+            label: 'itch.io',
+        },
+        steam: {
+            color: 'text-blue-600 dark:text-blue-400',
+            title: 'Steam',
+            label: 'Steam',
+        },
+        other: {
+            color: 'text-gray-600 dark:text-gray-400',
+            title: 'Other Platform',
+            label: 'Other',
+        },
+    };
 
-    const getStorePlatformFromString = (platform: string): StorePlatform =>
-        platform === 'itch_io' || platform === 'steam' || platform === 'other' ? platform : 'other';
+    const getStorePlatformIcon = (platform: StorePlatform): StorePlatformIconMeta => {
+        return storePlatformIcons[platform];
+    };
+
+    const getAllStorePlatforms = (): StorePlatform[] => {
+        return Object.keys(storePlatformIcons) as StorePlatform[];
+    };
+
+    const getStorePlatformFromString = (platform: string): StorePlatform => {
+        if (platform === 'itch_io' || platform === 'steam' || platform === 'other') {
+            return platform as StorePlatform;
+        }
+        return 'other';
+    };
 
     return {
+        storePlatformIcons,
         getStorePlatformIcon,
+        getAllStorePlatforms,
         getStorePlatformFromString,
     };
 }

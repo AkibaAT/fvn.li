@@ -43,25 +43,24 @@ test('game page review saves survive Back', async ({ page }, info) => {
 });
 
 for (const width of [1440, 375]) {
-    test(`game card caps tags and language glyphs at ${width}px`, async ({ page }, info) => {
+    test(`game card tags and languages expand and collapse at ${width}px`, async ({ page }, info) => {
         await page.setViewportSize({ width, height: 1000 });
         await page.goto(`/games?noDefaults=1&search=${encodeURIComponent(f.originalName)}`);
-
-        const tags = page.locator('[data-tag-list]');
-        await expect(tags.locator('[data-tag-id]')).toHaveCount(8);
-        await expect(tags.getByText('+4', { exact: true })).toBeVisible();
-
-        const tag = tags.locator('[data-tag-id]').last();
+        const more = page.getByRole('button', { name: 'Show 2 more tags', exact: true });
+        await more.click();
+        await expect(page.locator('[data-tag-id]')).toHaveCount(12);
+        await page.getByRole('button', { name: 'Show 1 more languages', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Show less', exact: true })).toHaveCount(2);
+        const tag = page.locator('[data-tag-id]').last();
         await tag.scrollIntoViewIfNeeded();
         await expect(tag).toBeInViewport();
         await tag.click({ trial: true });
-        await shot(page, info, 'capped-card');
-
-        const languages = page.locator('[data-language-glyphs]');
-        await expect(languages.getByRole('button', { name: 'English', exact: true })).toBeVisible();
-        await expect(languages.getByRole('button')).toHaveCount(5);
-        await expect(languages.getByText('+4', { exact: true })).toBeVisible();
-        await expect(languages.getByRole('button', { name: 'pol', exact: true })).toHaveCount(0);
+        await shot(page, info, 'expanded-card');
+        await page.getByRole('button', { name: 'Show less', exact: true }).last().click();
+        await expect(more).toBeVisible();
+        await expect(page.locator('[data-tag-id]')).toHaveCount(10);
+        await page.getByRole('button', { name: 'Show less', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Show 1 more languages', exact: true })).toBeVisible();
     });
 }
 

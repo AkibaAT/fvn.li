@@ -1,24 +1,16 @@
 <script lang="ts">
-    import {
-        createPrivateTag,
-        deletePrivateTag,
-        listPrivateTags,
-        privateTagGames,
-        renamePrivateTag,
-        type PrivateTag,
-        type PrivateTagGame,
-    } from '@/api/private-tags';
+    import { createPrivateTag, deletePrivateTag, listPrivateTags, privateTagGames, renamePrivateTag, type PrivateTag } from '@/api/private-tags';
     import { useAsyncAction } from '@/utils/async-action.svelte';
     import { Button, Card, TextInput } from '@/components/ui';
     import { Link } from '@inertiajs/svelte';
     import { onMount } from 'svelte';
 
     let tags = $state<PrivateTag[]>([]);
+    let hasLoaded = $state(false);
     let name = $state('');
     let selected = $state<number | null>(null);
-    let games = $state<PrivateTagGame[]>([]);
+    let games = $state<Array<{ id: number; name: string; slug: string }>>([]);
     let nextPage = $state<string | null>(null);
-    let hasLoaded = $state(false);
 
     const loadAction = useAsyncAction();
     const tagAction = useAsyncAction();
@@ -83,9 +75,9 @@
     }
 </script>
 
-<Card variant="flat" padding="lg">
-    <h2 class="mb-2 text-title font-semibold text-fg">Private tags</h2>
-    <p class="mb-4 text-sm text-fg-muted">Organize any visible game. These labels are visible only to you.</p>
+<Card padding="lg">
+    <h2 class="mb-2 text-lg font-semibold text-gray-900 dark:text-white">Private Tags</h2>
+    <p class="mb-4 text-sm text-gray-600 dark:text-gray-400">Organize any visible game. These labels are visible only to you.</p>
     <form
         class="mb-4 flex gap-2"
         onsubmit={(event) => {
@@ -96,16 +88,20 @@
         <TextInput bind:value={name} maxlength={64} placeholder="Tag name" aria-label="Tag name" />
         <Button type="submit" disabled={tagAction.isLoading || !name.trim()}>Create</Button>
     </form>
-    {#if loadAction.isLoading}<p class="text-sm text-fg-muted">Loading…</p>{/if}
+    {#if loadAction.isLoading}<p class="text-sm text-gray-600 dark:text-gray-400">Loading…</p>{/if}
     <ul class="space-y-2">
         {#each tags as tag (tag.id)}
-            <li class="flex items-center gap-3 rounded border border-border p-2">
-                <button type="button" class="flex-1 text-left text-sm text-fg hover:underline" onclick={() => showGames(tag.id)}>
-                    {tag.name} <span class="text-fg-muted">({tag.games_count})</span>
+            <li class="flex items-center gap-3 rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+                <button
+                    type="button"
+                    class="flex-1 text-left text-sm text-gray-900 hover:underline dark:text-white"
+                    onclick={() => showGames(tag.id)}
+                >
+                    {tag.name} <span class="text-gray-500 dark:text-gray-400">({tag.games_count})</span>
                 </button>
                 <button
                     type="button"
-                    class="text-sm text-fg-muted hover:text-fg"
+                    class="text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
                     aria-label={`Rename ${tag.name}`}
                     disabled={tagAction.isLoading}
                     onclick={() => rename(tag)}
@@ -124,15 +120,17 @@
             </li>
         {:else}
             {#if hasLoaded}
-                <li class="text-sm text-fg-muted">No private tags yet. Create one above, or tag a game from its page.</li>
+                <li class="text-sm text-gray-600 dark:text-gray-400">No private tags yet. Create one above, or tag a game from its page.</li>
             {/if}
         {/each}
     </ul>
     {#if selected !== null}
-        <h3 class="mt-5 mb-2 font-semibold text-fg">Tagged games</h3>
+        <h3 class="mt-5 mb-2 font-semibold text-gray-900 dark:text-white">Tagged games</h3>
         <ul class="space-y-1">
             {#each games as game (game.id)}
-                <li><Link class="text-sm text-fg hover:underline" href={route('games.show', game.slug)}>{game.name}</Link></li>
+                <li>
+                    <Link class="text-sm text-blue-600 hover:underline dark:text-blue-400" href={route('games.show', game.slug)}>{game.name}</Link>
+                </li>
             {/each}
         </ul>
         {#if nextPage}

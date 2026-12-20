@@ -1,6 +1,6 @@
 <script lang="ts">
     import { formatLocalDate } from '@/utils/date-formatting';
-    import { Badge, Button, PlatformIcon, Stars } from '@/components/ui';
+    import { Button, PlatformIcon, Stars } from '@/components/ui';
     import ExternalLinkIcon from '@/components/icons/ExternalLink.svelte';
     import { Link } from '@inertiajs/svelte';
     import type { RatingRowData } from './types';
@@ -20,7 +20,7 @@
 
 {#snippet platformMark()}
     {#if row.isFvnReview}
-        <Badge variant="outline" tone="neutral">FVN.li</Badge>
+        <span class="rounded bg-blue-100 px-1 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">FVN.li</span>
     {:else if sourcePlatform}
         <PlatformIcon platform={sourcePlatform} />
     {/if}
@@ -30,7 +30,10 @@
     <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Link href={route('games.show', { game: row.game.slug })} class="text-lg content-link">
+                <Link
+                    href={route('games.show', { game: row.game.slug })}
+                    class="text-lg font-medium text-blue-600 hover:underline dark:text-blue-400"
+                >
                     {row.game.name}
                 </Link>
                 {#if !showRater}{@render platformMark()}{/if}
@@ -44,7 +47,7 @@
                         href={route('track.external-project', { game_id: row.game.id, url: row.game.primaryUrl })}
                         target="_blank"
                         rel="noopener"
-                        class="text-fg-muted hover:text-fg"
+                        class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
                         title="Open on external platform"
                     >
                         <ExternalLinkIcon class="h-4 w-4" />
@@ -52,11 +55,14 @@
                 {/if}
             </div>
             {#if showRater && (row.user || row.rater)}
-                <div class="flex items-center gap-2 text-sm text-fg-muted">
+                <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
                     {#if row.user}
                         <span class="inline-flex items-center gap-1">
                             by
-                            <Link href={route('users.reviews', row.user.id)} class="inline-flex items-center gap-1 content-link">
+                            <Link
+                                href={route('users.reviews', row.user.id)}
+                                class="inline-flex items-center gap-1 text-gray-800 hover:underline dark:text-gray-100"
+                            >
                                 {#if row.user.avatar}
                                     <img src={row.user.avatar} alt="" aria-hidden="true" class="h-4 w-4 rounded-full" />
                                 {/if}
@@ -64,7 +70,11 @@
                             </Link>
                         </span>
                     {:else if row.rater}
-                        <span>by <Link href={route('raters.show', row.rater.id)} class="content-link">{row.rater.name}</Link></span>
+                        <span>
+                            by <Link href={route('raters.show', row.rater.id)} class="text-gray-800 hover:underline dark:text-gray-100">
+                                {row.rater.name}
+                            </Link>
+                        </span>
                     {/if}
                     {@render platformMark()}
                 </div>
@@ -72,14 +82,14 @@
         </div>
         <div class="flex flex-wrap items-center gap-3 sm:justify-end">
             <Stars rating={row.score} />
-            {#if showRater}<div class="text-lg font-semibold text-fg">{row.score.toFixed(1)}</div>{/if}
-            {#if formattedDate}<span class="text-sm text-fg-faint">{formattedDate}</span>{/if}
+            {#if showRater}<div class="text-lg font-semibold text-gray-900 dark:text-gray-100">{row.score.toFixed(1)}</div>{/if}
+            {#if formattedDate}<span class="text-sm text-gray-500 dark:text-gray-400">{formattedDate}</span>{/if}
             {#if row.eventId}
                 <a
                     href={`https://itch.io/event/${row.eventId}`}
                     target="_blank"
                     rel="noopener"
-                    class="text-fg-muted hover:text-fg"
+                    class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
                     title="View on itch.io"
                 >
                     <ExternalLinkIcon class="h-4 w-4" />
@@ -93,15 +103,9 @@
                 Contains spoilers. Click to reveal.
             </Button>
         {:else}
-            <div class="mt-3">
-                <div
-                    class="mx-auto prose text-fg-muted dark:prose-invert [&>:first-child]:mt-0 [&>:first-child>:first-child]:mt-0 [&>:last-child]:mb-0 [&>:last-child>:last-child]:mb-0"
-                    class:fvn-review={row.isFvnReview}
-                    style={reviewStyle}
-                >
-                    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                    {@html row.review}
-                </div>
+            <div class="mx-auto prose mt-2 text-gray-600 dark:text-gray-300 dark:prose-invert" class:fvn-review={row.isFvnReview} style={reviewStyle}>
+                <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                {@html row.review}
             </div>
         {/if}
     {/if}

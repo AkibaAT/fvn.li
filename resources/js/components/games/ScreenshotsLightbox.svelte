@@ -3,6 +3,7 @@
     import XLinesIcon from '@/components/icons/XLines.svelte';
     import { Button, Dialog } from '@/components/ui';
     import { gameScreenshotAltText, gameScreenshotThumbnailAltText } from '@/utils/imageAltText';
+    import { untrack } from 'svelte';
 
     import type { Screenshot } from '@/types/game-show';
 
@@ -16,10 +17,17 @@
 
     let { isOpen, screenshots, startIndex = 0, gameName, onClose }: Props = $props();
 
-    let index = $derived(isOpen ? startIndex : startIndex);
-    let isZoomed = $derived(isOpen ? false : false);
+    let index = $state(untrack(() => startIndex));
+    let isZoomed = $state(false);
     let touchStart: number | null = null;
     let touchEnd: number | null = null;
+
+    $effect(() => {
+        if (isOpen) {
+            index = startIndex;
+            isZoomed = false;
+        }
+    });
 
     const currentImage = $derived(!isOpen || !screenshots || screenshots.length === 0 ? '' : screenshots[index]?.url || '');
 
@@ -75,7 +83,7 @@
         {onClose}
         labelledBy="screenshot-lightbox-title"
         size="full"
-        class="h-dvh max-h-dvh w-screen max-w-none rounded-none border-0 bg-black text-white"
+        class="h-dvh max-h-dvh w-screen max-w-none rounded-none border-0 bg-black text-white dark:bg-black"
         bodyClass="flex h-full max-h-none flex-col p-0"
     >
         <h2 id="screenshot-lightbox-title" class="sr-only">Screenshots{gameName ? ` for ${gameName}` : ''}</h2>
@@ -83,12 +91,12 @@
             type="button"
             variant="ghost"
             tone="neutral"
-            class="absolute inset-0 hover:bg-transparent"
+            class="absolute inset-0 hover:bg-transparent dark:hover:bg-transparent"
             ariaLabel="Close lightbox"
             onclick={onClose}
         ></Button>
 
-        <div class="relative z-10 flex shrink-0 items-center justify-between p-2">
+        <div class="relative z-10 flex flex-shrink-0 items-center justify-between p-2">
             <div class="text-sm text-white">{index + 1} / {screenshots.length}</div>
             <Button
                 type="button"
@@ -99,7 +107,7 @@
                     e.stopPropagation();
                     onClose();
                 }}
-                class="cursor-pointer rounded-full bg-white p-2 text-black transition-colors"
+                class="bg-opacity-90 hover:bg-opacity-100 cursor-pointer rounded-full bg-white p-2 text-black transition-colors"
                 ariaLabel="Close lightbox"
             >
                 <XLinesIcon class="h-6 w-6" />
@@ -117,7 +125,7 @@
                         e.stopPropagation();
                         navigate('prev');
                     }}
-                    class="absolute left-4 z-20 cursor-pointer rounded-full bg-white p-3 text-black transition-colors"
+                    class="bg-opacity-90 hover:bg-opacity-100 absolute left-4 z-20 cursor-pointer rounded-full bg-white p-3 text-black transition-colors"
                     style="top: 50%; transform: translateY(-50%)"
                     ariaLabel="Previous screenshot"
                 >
@@ -130,7 +138,7 @@
                     type="button"
                     variant="ghost"
                     tone="neutral"
-                    class="flex h-full w-full items-center justify-center overflow-hidden transition-transform duration-300 hover:bg-transparent {isZoomed
+                    class="flex h-full w-full items-center justify-center overflow-hidden transition-transform duration-300 hover:bg-transparent dark:hover:bg-transparent {isZoomed
                         ? 'scale-150 cursor-zoom-out'
                         : 'cursor-zoom-in'}"
                     onclick={(e) => {
@@ -161,7 +169,7 @@
                         e.stopPropagation();
                         navigate('next');
                     }}
-                    class="absolute right-4 z-20 cursor-pointer rounded-full bg-white p-3 text-black transition-colors"
+                    class="bg-opacity-90 hover:bg-opacity-100 absolute right-4 z-20 cursor-pointer rounded-full bg-white p-3 text-black transition-colors"
                     style="top: 50%; transform: translateY(-50%)"
                     ariaLabel="Next screenshot"
                 >
@@ -170,7 +178,7 @@
             {/if}
         </div>
 
-        <div class="relative z-10 flex shrink-0 items-center justify-between bg-black px-4 py-2">
+        <div class="bg-opacity-80 relative z-10 flex flex-shrink-0 items-center justify-between bg-black px-4 py-2">
             {#if screenshots.length > 1}
                 <div class="mr-4 flex flex-1 justify-center overflow-hidden">
                     <div
@@ -187,9 +195,9 @@
                                     e.stopPropagation();
                                     index = i;
                                 }}
-                                class="shrink-0 cursor-pointer overflow-hidden rounded-sm transition-colors {i === index
-                                    ? 'border-4 border-white'
-                                    : 'border-2 border-transparent hover:border-fg-muted'}"
+                                class="flex-shrink-0 cursor-pointer overflow-hidden rounded transition-all duration-300 {i === index
+                                    ? 'scale-110 border-4 border-white opacity-100 shadow-lg'
+                                    : 'border-2 border-transparent opacity-60 hover:scale-105 hover:opacity-100'}"
                                 ariaLabel="Go to screenshot {i + 1}"
                             >
                                 <img
@@ -210,7 +218,7 @@
                     href={screenshots[index]?.original_url || screenshots[index]?.url}
                     target="_blank"
                     rel="noopener"
-                    class="rounded-sm bg-white px-3 py-1 text-sm font-medium text-black underline-offset-2 hover:underline"
+                    class="rounded bg-white px-3 py-1 text-sm font-medium text-black hover:bg-gray-100"
                     onclick={(e) => e.stopPropagation()}
                 >
                     Open original

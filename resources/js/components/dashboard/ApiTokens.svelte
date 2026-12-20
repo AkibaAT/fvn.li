@@ -63,18 +63,18 @@
     const daysLeft = (token: ApiToken) => Math.ceil((new Date(token.expires_at).getTime() - Date.now()) / DAY_MS);
 </script>
 
-<Card variant="flat" padding="lg">
-    <h2 class="mb-2 text-title font-semibold text-fg">API access</h2>
-    <p class="mb-4 text-sm text-fg-muted">
+<Card padding="lg">
+    <h2 class="mb-2 text-lg font-semibold text-gray-900 dark:text-white">API Access</h2>
+    <p class="mb-4 text-sm text-gray-600 dark:text-gray-400">
         Create a token for your scripts. Tokens last 90 days, and an active token can be extended here up to one year from creation.
-        <Link href={route('developers')} class="underline">Read the API guide</Link> or
-        <Link href={route('developers.swagger')} class="underline">try Swagger UI</Link>.
+        <Link href={route('developers')} class="text-blue-600 underline dark:text-blue-400">Read the API guide</Link> or
+        <Link href={route('developers.swagger')} class="text-blue-600 underline dark:text-blue-400">try Swagger UI</Link>.
     </p>
 
     {#if secret}
-        <div class="mb-4 rounded border border-border bg-surface-alt p-3">
-            <p class="mb-2 text-sm font-medium text-fg">Copy this token now. It will not be shown again.</p>
-            <code class="block text-sm break-all text-fg">{secret}</code>
+        <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-950/40">
+            <p class="mb-2 text-sm font-medium text-gray-900 dark:text-white">Copy this token now. It will not be shown again.</p>
+            <code class="block text-sm break-all text-gray-900 dark:text-gray-100">{secret}</code>
             <Button type="button" size="sm" class="mt-2" onclick={() => (secret = '')}>I copied it</Button>
         </div>
     {/if}
@@ -88,7 +88,7 @@
     >
         <TextInput id="api-token-name" label="Token name" bind:value={name} maxlength={100} required />
         <fieldset>
-            <legend class="mb-2 text-sm font-medium text-fg">Permissions</legend>
+            <legend class="mb-2 text-sm font-medium text-gray-900 dark:text-white">Permissions</legend>
             <div class="grid grid-cols-2 gap-2">
                 {#each scopes as scope (scope)}
                     <Checkbox label={scope} checked={abilities.includes(scope)} onchange={() => toggle(scope)} />
@@ -98,46 +98,47 @@
         <Button type="submit" disabled={tokenAction.isLoading || !name.trim() || abilities.length === 0}>Create token</Button>
     </form>
 
-    <h3 class="mt-6 mb-2 font-semibold text-fg">Your tokens</h3>
-    {#if loadAction.isLoading}<p class="text-sm text-fg-muted">Loading…</p>{/if}
+    <h3 class="mt-6 mb-2 font-semibold text-gray-900 dark:text-white">Your tokens</h3>
+    {#if loadAction.isLoading}<p class="text-sm text-gray-600 dark:text-gray-400">Loading…</p>{/if}
     <ul class="space-y-3">
         {#each tokens as token (token.id)}
-            <li class="rounded border border-border p-3">
+            <li class="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <strong class="text-sm text-fg">{token.name}</strong>
+                    <strong class="text-sm text-gray-900 dark:text-white">{token.name}</strong>
                     <div class="flex gap-2">
                         <Button
                             type="button"
-                            size="xs"
+                            size="sm"
                             variant="outline"
                             disabled={tokenAction.isLoading || !token.is_extendable}
-                            ariaLabel={`Extend ${token.name}`}
                             onclick={() => extend(token)}
                         >
                             Extend
                         </Button>
                         <Button
                             type="button"
-                            size="xs"
+                            size="sm"
                             variant="outline"
                             tone="danger"
                             disabled={tokenAction.isLoading}
-                            ariaLabel={`Revoke ${token.name}`}
                             onclick={() => revoke(token)}
                         >
                             Revoke
                         </Button>
                     </div>
                 </div>
-                <p class="mt-1 text-xs text-fg-muted">
-                    Expires {formatLocalDate(token.expires_at)}
-                    {#if daysLeft(token) <= 14}
-                        <span class="text-red-600 dark:text-red-400">· {daysLeft(token) <= 0 ? 'Expired' : 'Expiring soon'}</span>
-                    {/if}
-                    · Last used {token.last_used_at ? formatLocalDate(token.last_used_at) : 'never'}
+                <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                    Scopes: {token.abilities.join(', ')}
                 </p>
-                <p class="mt-1 text-xs break-words text-fg-faint">{token.abilities.join(', ')}</p>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Expires {formatLocalDate(token.expires_at)} ({daysLeft(token)} days left)
+                    {#if token.last_used_at}· Last used {formatLocalDate(token.last_used_at)}{/if}
+                </p>
             </li>
+        {:else}
+            {#if !loadAction.isLoading}
+                <li class="text-sm text-gray-600 dark:text-gray-400">No API tokens yet.</li>
+            {/if}
         {/each}
     </ul>
 </Card>

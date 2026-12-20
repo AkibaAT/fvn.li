@@ -21,6 +21,7 @@ class GamesSearchResultHydrator
         'thumb_url',
         'optimized_thumbnails',
         'platform',
+        'store_platforms',
         'rating_score',
         'rating_count',
         'is_nsfw',

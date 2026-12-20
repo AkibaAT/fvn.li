@@ -1,6 +1,4 @@
 <script lang="ts">
-    import { cn } from '@/utils/cn';
-
     interface TagOption {
         id: number;
         name: string;
@@ -22,24 +20,31 @@
     } = $props();
 </script>
 
-<div class={cn('flex flex-wrap items-center gap-2', className)} role="group" aria-label="Filter by private tag">
-    <span class="text-sm font-medium text-fg-muted">Private tags:</span>
+<div class={`flex flex-wrap items-center gap-2 ${className}`.trim()} role="group" aria-label="Filter by private tag">
+    <span class="text-sm font-medium text-gray-600 dark:text-gray-400">Private tags:</span>
     {#each options as option (option.id)}
         {@const isSelected = selected.includes(option.id)}
         <button
             type="button"
             aria-pressed={isSelected}
             onclick={() => onToggle(option.id)}
-            class={cn(
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-dashed px-2 py-0.5 text-ui font-medium transition-colors',
-                isSelected ? 'border-solid border-accent bg-accent text-on-accent' : 'border-border-strong text-fg-muted hover:text-fg',
-            )}
+            class={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
+                isSelected
+                    ? 'border-blue-600 bg-blue-600 text-white'
+                    : 'border-dashed border-gray-400 text-gray-700 hover:border-gray-600 dark:border-gray-500 dark:text-gray-300 dark:hover:border-gray-300'
+            }`}
         >
             {option.name}
-            <span class={isSelected ? 'text-on-accent/80' : 'text-fg-faint'}>{option.count}</span>
+            <span class={isSelected ? 'text-blue-100' : 'text-gray-500 dark:text-gray-400'}>{option.count}</span>
         </button>
     {/each}
     {#if selected.length > 0}
-        <button type="button" onclick={onClear} class="cursor-pointer text-ui text-fg-muted underline underline-offset-2 hover:text-fg">Clear</button>
+        <button
+            type="button"
+            onclick={onClear}
+            class="cursor-pointer text-xs text-gray-600 underline underline-offset-2 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+        >
+            Clear
+        </button>
     {/if}
 </div>

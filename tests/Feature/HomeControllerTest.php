@@ -99,7 +99,7 @@ describe('Home Page Game Cards', function () {
             ) use ($ignoredGame) {
                 expect($query)->toBe('')
                     ->and($filters)->toBe([])
-                    ->and($perPage)->toBeIn([6, 12, 18])
+                    ->and($perPage)->toBeIn([4, 8, 12])
                     ->and($page)->toBe(1)
                     ->and($sortDirection)->toBe('desc')
                     ->and($sortField)->toBeIn(['first_visible_at', 'latest_version_published_at', 'trending_score'])
@@ -191,7 +191,7 @@ describe('Home Page Game Cards', function () {
     test('home teasers ship the same count for both layouts and honour the stored layout preference', function () {
         Cache::flush();
 
-        $games = Game::factory()->count(18)->create(['is_visible' => true]);
+        $games = Game::factory()->count(12)->create(['is_visible' => true]);
 
         $search = Mockery::mock(MeilisearchService::class);
         $search
@@ -209,9 +209,9 @@ describe('Home Page Game Cards', function () {
         $gridProps = $this->get(route('home'))->assertOk()->viewData('page')['props'];
 
         expect($gridProps['homeView'])->toBe('grid')
-            ->and($gridProps['teasers']['recentlyAdded'])->toHaveCount(6)
-            ->and($gridProps['teasers']['recentlyUpdated'])->toHaveCount(6)
-            ->and($gridProps['teasers']['mostPopular'])->toHaveCount(6)
+            ->and($gridProps['teasers']['recentlyAdded'])->toHaveCount(4)
+            ->and($gridProps['teasers']['recentlyUpdated'])->toHaveCount(4)
+            ->and($gridProps['teasers']['mostPopular'])->toHaveCount(4)
             ->and($gridProps['metaTags']['structuredData'])->toMatchArray([
                 '@type' => 'WebSite',
                 'name' => 'FVN.li',
@@ -221,7 +221,7 @@ describe('Home Page Game Cards', function () {
         $listProps = $this->withUnencryptedCookie('home_view', 'list')->get(route('home'))->assertOk()->viewData('page')['props'];
 
         expect($listProps['homeView'])->toBe('list')
-            ->and($listProps['teasers']['recentlyAdded'])->toHaveCount(6);
+            ->and($listProps['teasers']['recentlyAdded'])->toHaveCount(4);
 
         $unknownProps = $this->withUnencryptedCookie('home_view', 'carousel')->get(route('home'))->assertOk()->viewData('page')['props'];
 
@@ -231,13 +231,13 @@ describe('Home Page Game Cards', function () {
     test('home sections never repeat a game and backfill from deeper in each ranking', function () {
         Cache::flush();
 
-        $games = Game::factory()->count(14)->create(['is_visible' => true])->values();
+        $games = Game::factory()->count(10)->create(['is_visible' => true])->values();
         $ids = $games->pluck('id');
 
         $rankings = [
-            'first_visible_at' => $ids->slice(0, 6)->values(),
-            'latest_version_published_at' => $ids->slice(3, 9)->values(),
-            'trending_score' => $ids->slice(0, 14)->values(),
+            'first_visible_at' => $ids->slice(0, 4)->values(),
+            'latest_version_published_at' => $ids->slice(2, 6)->values(),
+            'trending_score' => $ids->slice(0, 10)->values(),
         ];
 
         $search = Mockery::mock(MeilisearchService::class);
@@ -260,9 +260,9 @@ describe('Home Page Game Cards', function () {
         $updated = collect($teasers['recentlyUpdated'])->pluck('id');
         $popular = collect($teasers['mostPopular'])->pluck('id');
 
-        expect($added->all())->toBe($ids->slice(0, 6)->values()->all())
-            ->and($updated->all())->toBe($ids->slice(6, 6)->values()->all())
-            ->and($popular->all())->toBe($ids->slice(12, 2)->values()->all())
+        expect($added->all())->toBe($ids->slice(0, 4)->values()->all())
+            ->and($updated->all())->toBe($ids->slice(4, 4)->values()->all())
+            ->and($popular->all())->toBe($ids->slice(8, 2)->values()->all())
             ->and($added->merge($updated)->merge($popular)->duplicates())->toBeEmpty();
     });
 });

@@ -15,7 +15,8 @@
 </script>
 
 <script lang="ts">
-    import { cn } from '@/utils/cn';
+    import clsx from 'clsx';
+    import { twMerge } from 'tailwind-merge';
     import type { Snippet } from 'svelte';
     import type { HTMLAttributes } from 'svelte/elements';
 
@@ -31,20 +32,20 @@
     let { children, class: className = '', hover = false, padding = 'md', variant = 'panel', tone = 'neutral', ...restProps }: Props = $props();
 
     const variantClasses: Record<CardVariant, string> = {
-        panel: 'zine-shadow rounded-[10px] border-2 border-zine-border bg-surface',
-        glass: 'zine-shadow rounded-[10px] border-2 border-zine-border bg-surface',
-        flat: 'zine-shadow rounded-[10px] border-2 border-zine-border bg-surface',
-        soft: 'rounded-[10px] border-2 border-border bg-surface-alt',
-        outline: 'rounded-[10px] border-2 border-border bg-transparent',
+        panel: 'rounded-lg bg-white shadow-sm dark:bg-gray-800',
+        glass: 'rounded-2xl border border-gray-200/50 bg-white/70 shadow-lg backdrop-blur-xl dark:border-gray-700/50 dark:bg-gray-800/70',
+        flat: 'rounded-lg bg-white dark:bg-gray-800',
+        soft: 'rounded-lg border bg-gray-50 dark:bg-gray-900/40',
+        outline: 'rounded-lg border bg-transparent',
     };
 
     const toneClasses: Record<CardTone, string> = {
-        neutral: '',
-        primary: 'border-accent-fg',
-        success: 'border-green-600/60',
-        warning: 'border-amber-600/60',
-        danger: 'border-red-600/60',
-        info: 'border-border-strong',
+        neutral: 'border-gray-200 dark:border-gray-700',
+        primary: 'border-blue-200 dark:border-blue-800',
+        success: 'border-green-200 dark:border-green-800',
+        warning: 'border-amber-200 dark:border-amber-800',
+        danger: 'border-red-200 dark:border-red-800',
+        info: 'border-indigo-200 dark:border-indigo-800',
     };
 
     const paddingClasses: Record<CardPadding, string> = {
@@ -55,8 +56,8 @@
         lg: 'p-6',
     };
 
-    let hoverClasses = $derived(hover ? 'zine-card-hover' : '');
-    let classes = $derived(cn(variantClasses[variant], toneClasses[tone], paddingClasses[padding], hoverClasses, className));
+    let hoverClasses = $derived(hover ? 'transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md' : '');
+    let classes = $derived(twMerge(clsx(variantClasses[variant], toneClasses[tone], paddingClasses[padding], hoverClasses, className)));
 </script>
 
 <div class={classes} {...restProps}>

@@ -1,10 +1,10 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { cn } from '@/utils/cn';
+    import clsx from 'clsx';
 
     let { children, class: className }: { children: Snippet; class?: string } = $props();
 </script>
 
-<div class={cn('mx-auto w-full max-w-page px-4 sm:px-5 lg:px-7', className)}>
+<div class={clsx('mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', className)}>
     {@render children()}
 </div>

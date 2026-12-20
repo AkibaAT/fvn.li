@@ -1,14 +1,15 @@
 <script lang="ts">
     import SeoHead from '@/components/seo/SeoHead.svelte';
     import MagnifyingGlassIcon from '@/components/icons/MagnifyingGlass.svelte';
-    import ClipboardIcon from '@/components/icons/Clipboard.svelte';
     import XMarkIcon from '@/components/icons/XMark.svelte';
-    import type { VnList } from '@/types/lists';
+    import { untrack } from 'svelte';
+    import { SvelteURLSearchParams } from 'svelte/reactivity';
+    import type { VnList } from '@/components/VnListCard.svelte';
     import PublicListResults from '@/components/lists/PublicListResults.svelte';
     import PageHeader from '@/components/layout/PageHeader.svelte';
-    import { Link } from '@inertiajs/svelte';
-    import { Alert, Button, Card, Select, TabBar, TextInput } from '@/components/ui';
-    import { useUrlSyncedFilters } from '@/hooks/useUrlSyncedFilters.svelte';
+    import { Link, router } from '@inertiajs/svelte';
+    import { shouldIntercept } from '@inertiajs/core';
+    import { Alert, Button, Card } from '@/components/ui';
 
     interface FilterGame {
         id: number;
@@ -29,72 +30,134 @@
     let {
         lists,
         metaTags,
-        type: initialType = 'all',
+        type = 'all',
         search: initialSearch = '',
         sort: initialSort = 'default',
-        filterGame: initialFilterGame = null,
+        filterGame = null,
         counts = { all: 0, plan_to_read: 0, reading: 0, completed: 0, on_hold: 0, dropped: 0, custom: 0 },
     }: Props = $props();
 
-    let searchInput = $derived(initialSearch);
-    let currentSearch = $derived(initialSearch);
-    let currentSort = $derived(initialSort);
-    let type = $derived(initialType);
-    let activeGame = $derived<FilterGame | null>(initialFilterGame);
-    let page = $derived(lists.current_page);
-    let perPage = $derived(lists.per_page);
+    let isLoading = $state(false);
+    let localLists = $state(untrack(() => lists.data));
+    let localCounts = $state(untrack(() => counts));
+    let searchInput = $state(untrack(() => initialSearch));
+    let currentSearch = $state(untrack(() => initialSearch));
+    let currentSort = $state(untrack(() => initialSort));
+
+    $effect(() => {
+        localLists = lists.data;
+        localCounts = counts;
+        searchInput = initialSearch;
+        currentSearch = initialSearch;
+        currentSort = initialSort;
+    });
 
     const typeLabel = (t: string) => t.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
 
-    const filterSync = useUrlSyncedFilters({
-        route: route('lists.public'),
-        only: ['lists', 'type', 'search', 'sort', 'filterGame', 'counts', 'metaTags'],
-        getParams: () => ({
+    function navigateWithParams(params: Record<string, any>) {
+        isLoading = true;
+        router.get(route('lists.public'), params, { preserveState: true, preserveScroll: true, onFinish: () => (isLoading = false) });
+    }
+
+    function handleTabChange(newType: string) {
+        navigateWithParams({
+            type: newType,
+            per_page: lists.per_page,
+            page: 1,
+            search: currentSearch || undefined,
+            sort: currentSort !== 'default' ? currentSort : undefined,
+            game: filterGame?.id || undefined,
+        });
+    }
+
+    function handlePageChange(page: number) {
+        navigateWithParams({
+            type,
+            per_page: lists.per_page,
+            page,
+            search: currentSearch || undefined,
+            sort: currentSort !== 'default' ? currentSort : undefined,
+            game: filterGame?.id || undefined,
+        });
+    }
+
+    function handlePerPageChange(perPage: number) {
+        navigateWithParams({
             type,
             per_page: perPage,
-            page,
-            search: currentSearch,
-            sort: currentSort === 'default' ? undefined : currentSort,
-            game: activeGame?.id,
-        }),
-    });
+            page: 1,
+            search: currentSearch || undefined,
+            sort: currentSort !== 'default' ? currentSort : undefined,
+            game: filterGame?.id || undefined,
+        });
+    }
 
     function handleSearch(e: Event) {
         e.preventDefault();
         currentSearch = searchInput;
-        page = 1;
+        navigateWithParams({
+            type,
+            per_page: lists.per_page,
+            page: 1,
+            search: searchInput || undefined,
+            sort: currentSort !== 'default' ? currentSort : undefined,
+            game: filterGame?.id || undefined,
+        });
+    }
+
+    function handleSortChange(newSort: string) {
+        currentSort = newSort;
+        navigateWithParams({
+            type,
+            per_page: lists.per_page,
+            page: 1,
+            search: currentSearch || undefined,
+            sort: newSort !== 'default' ? newSort : undefined,
+            game: filterGame?.id || undefined,
+        });
     }
 
     function clearSearch() {
         searchInput = '';
         currentSearch = '';
-        page = 1;
-    }
-
-    function clearGameFilter() {
-        activeGame = null;
-        page = 1;
-    }
-
-    function tabHref(tabType: string): string {
-        return route('lists.public', {
-            type: tabType,
-            per_page: perPage,
+        navigateWithParams({
+            type,
+            per_page: lists.per_page,
             page: 1,
-            search: currentSearch || undefined,
             sort: currentSort !== 'default' ? currentSort : undefined,
-            game: activeGame?.id || undefined,
+            game: filterGame?.id || undefined,
         });
     }
 
+    function clearGameFilter() {
+        navigateWithParams({
+            type,
+            per_page: lists.per_page,
+            page: 1,
+            search: currentSearch || undefined,
+            sort: currentSort !== 'default' ? currentSort : undefined,
+        });
+    }
+
+    function buildPageUrl(page: number): string {
+        const params = new SvelteURLSearchParams();
+        if (type && type !== 'all') params.set('type', type);
+        if (currentSearch) params.set('search', currentSearch);
+        if (currentSort && currentSort !== 'default') params.set('sort', currentSort);
+        if (filterGame?.id) params.set('game', filterGame.id.toString());
+        params.set('per_page', lists.per_page.toString());
+        params.set('page', page.toString());
+        return `/lists/public?${params.toString()}`;
+    }
+
     const tabs = $derived([
-        { id: 'all', label: 'All Lists', count: counts.all, href: tabHref('all') },
-        { id: 'plan_to_read', label: typeLabel('plan_to_read'), count: counts.plan_to_read, href: tabHref('plan_to_read') },
-        { id: 'reading', label: typeLabel('reading'), count: counts.reading, href: tabHref('reading') },
-        { id: 'completed', label: typeLabel('completed'), count: counts.completed, href: tabHref('completed') },
-        { id: 'on_hold', label: typeLabel('on_hold'), count: counts.on_hold, href: tabHref('on_hold') },
-        { id: 'dropped', label: typeLabel('dropped'), count: counts.dropped, href: tabHref('dropped') },
-        { id: 'custom', label: 'Custom', count: counts.custom, href: tabHref('custom') },
+        { key: 'all', label: 'All Lists', count: localCounts.all },
+        { key: 'plan_to_read', label: typeLabel('plan_to_read'), count: localCounts.plan_to_read },
+        { key: 'reading', label: typeLabel('reading'), count: localCounts.reading },
+        { key: 'completed', label: typeLabel('completed'), count: localCounts.completed },
+        { key: 'on_hold', label: typeLabel('on_hold'), count: localCounts.on_hold },
+        { key: 'dropped', label: typeLabel('dropped'), count: localCounts.dropped },
+        { key: 'custom', label: 'Custom', count: localCounts.custom },
     ]);
 </script>
 
@@ -103,18 +166,25 @@
 <div class="space-y-8">
     <PageHeader title="Public Visual Novel Lists">
         {#snippet actions()}
-            <Button href={route('lists.index')} variant="outline" tone="neutral">
-                <ClipboardIcon class="h-5 w-5" />
+            <Link
+                href={route('lists.index')}
+                class="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700"
+            >
                 My Lists
-            </Button>
+            </Link>
         {/snippet}
     </PageHeader>
 
-    <Card variant="flat" padding="md" class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <Card variant="glass" padding="md" class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <form onsubmit={handleSearch} class="flex max-w-md flex-1 gap-2">
             <div class="relative flex-1">
-                <TextInput type="text" bind:value={searchInput} placeholder="Search by user or VN name..." class="pr-4 pl-10" />
-                <MagnifyingGlassIcon class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-faint" />
+                <input
+                    type="text"
+                    bind:value={searchInput}
+                    placeholder="Search by user or VN name..."
+                    class="w-full rounded-lg border border-gray-300 bg-white py-2 pr-4 pl-10 text-sm text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:placeholder-gray-400"
+                />
+                <MagnifyingGlassIcon class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 {#if currentSearch}
                     <Button
                         type="button"
@@ -129,80 +199,80 @@
                     </Button>
                 {/if}
             </div>
-            <Button type="submit" variant="solid" tone="primary" disabled={filterSync.isLoading}>Search</Button>
+            <Button type="submit" variant="solid" tone="primary" disabled={isLoading}>Search</Button>
         </form>
         <div class="flex items-center gap-2">
-            <label for="sort" class="text-sm text-fg-muted">Sort by:</label>
-            <Select
+            <label for="sort" class="text-sm text-gray-600 dark:text-gray-400">Sort by:</label>
+            <select
                 id="sort"
                 value={currentSort}
-                onchange={(e) => {
-                    currentSort = (e.target as HTMLSelectElement).value;
-                    page = 1;
-                }}
-                disabled={filterSync.isLoading}
-                class="w-auto"
+                onchange={(e) => handleSortChange((e.target as HTMLSelectElement).value)}
+                disabled={isLoading}
+                class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             >
                 <option value="default">Default</option>
                 <option value="newest">Newest First</option>
                 <option value="oldest">Oldest First</option>
                 <option value="most_entries">Most Games</option>
                 <option value="recently_updated">Recently Updated</option>
-            </Select>
+            </select>
         </div>
     </Card>
 
     {#if currentSearch}
-        <div class="flex items-center gap-2 text-sm text-fg-muted">
+        <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
             <span>Showing results for:</span>
-            <span class="rounded-full bg-surface-alt px-3 py-1 font-medium text-fg">"{currentSearch}"</span>
+            <span class="rounded-full bg-blue-100 px-3 py-1 font-medium text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">"{currentSearch}"</span>
             <Button type="button" variant="link" tone="primary" onclick={clearSearch}>Clear</Button>
         </div>
     {/if}
 
-    {#if activeGame}
+    {#if filterGame}
         <Alert tone="note" layout="inline" role="status">
             Showing lists containing:
-            <Link href={route('games.show', activeGame.slug)} class="font-medium hover:underline">{activeGame.name}</Link>
+            <Link href={route('games.show', filterGame.slug)} class="font-medium hover:underline">{filterGame.name}</Link>
             {#snippet actions()}
-                <Button
-                    type="button"
-                    variant="ghost"
-                    tone="info"
-                    size="icon-sm"
-                    onclick={clearGameFilter}
-                    ariaLabel="Clear filter"
-                    title="Clear filter"
-                >
+                <Button type="button" variant="ghost" tone="info" size="icon-sm" onclick={clearGameFilter} title="Clear filter">
                     <XMarkIcon class="h-4 w-4" />
                 </Button>
             {/snippet}
         </Alert>
     {/if}
 
-    <Card variant="flat" padding="lg">
-        <TabBar
-            {tabs}
-            ariaLabel="List type"
-            class="mb-0"
-            active={type}
-            onSelect={(tab) => {
-                type = tab;
-                page = 1;
-            }}
-        />
+    <Card variant="glass" padding="lg">
+        <div class="flex flex-wrap gap-2 border-b border-gray-200 dark:border-gray-700">
+            {#each tabs as tab (tab.key)}
+                <a
+                    href={route('lists.public', {
+                        type: tab.key,
+                        per_page: lists.per_page,
+                        page: 1,
+                        search: currentSearch || undefined,
+                        sort: currentSort !== 'default' ? currentSort : undefined,
+                        game: filterGame?.id || undefined,
+                    })}
+                    onclick={(e: MouseEvent) => {
+                        if (!shouldIntercept(e)) return;
+                        e.preventDefault();
+                        handleTabChange(tab.key);
+                    }}
+                    class="rounded-t-lg px-4 py-2 text-sm font-medium transition-colors {type === tab.key
+                        ? 'border-b-2 border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400'
+                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200'}"
+                >
+                    {tab.label} ({tab.count})
+                </a>
+            {/each}
+        </div>
     </Card>
 
     <PublicListResults
-        {lists}
+        lists={{ ...lists, data: localLists }}
         showUser
         emptyMessage="There are no public lists available for this category."
-        isLoading={filterSync.isLoading}
-        onPageChange={(nextPage) => (page = nextPage)}
-        onPerPageChange={(nextPerPage) => {
-            perPage = nextPerPage;
-            page = 1;
-        }}
-        buildPageUrl={filterSync.buildPageUrl}
+        {isLoading}
+        onPageChange={handlePageChange}
+        onPerPageChange={handlePerPageChange}
+        {buildPageUrl}
     />
 </div>

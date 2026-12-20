@@ -1,35 +1,23 @@
 import type { Config } from 'ziggy-js';
+import type { DelistedReason } from '@/utils/delisted';
 
-/**
- * Canonical paginator shape shared by the Pagination component and every page
- * that builds one. `from`/`to` are optional summaries; the component falls
- * back to "Page X of Y" when they are absent.
- */
-export interface PaginationMeta {
-    current_page: number;
-    last_page: number;
-    per_page?: number;
-    total: number;
-    from?: number | null;
-    to?: number | null;
+export interface PrivateTagRef {
+    id: number;
+    name: string;
 }
-
-export * from './game';
-export * from './lists';
 
 interface Auth {
     user: User | null;
 }
 
-interface FlashMessagesData {
-    message?: string | null;
-    error?: string | null;
-}
-
 export interface SharedData {
     auth: Auth;
-    flash?: FlashMessagesData;
+    flash?: {
+        message?: string | null;
+        error?: string | null;
+    };
     ziggy: (Config & { location: string }) | null;
+    features?: Record<string, boolean>;
 
     [key: string]: unknown;
 }
@@ -56,6 +44,35 @@ export interface SocialAccount {
     updated_at: string;
 }
 
+// Game related types
+export interface Game {
+    id: number;
+    name: string;
+    slug: string;
+    description?: string;
+    thumbnail?: string;
+    is_nsfw: boolean;
+    is_paid: boolean;
+    has_demo: boolean;
+    rating_score?: number;
+    rating_count?: number;
+    status: string;
+    authors?: string;
+    game_engine?: string;
+    platform?: string; // 'itch_io' | 'steam' | 'other'
+    primary_url?: string | null;
+    store_platforms?: string[];
+    store_links?: Array<{ platform: 'itch_io' | 'steam' | 'other'; url: string }>;
+    best_price_platform?: string | null;
+    effective_name?: string;
+    delisted_at?: string | null;
+    delisted_reason?: DelistedReason | null;
+    private_tags?: PrivateTagRef[];
+    created_at: string;
+    updated_at: string;
+    [key: string]: unknown;
+}
+
 export interface FilterOptions {
     statuses: Record<string, string>;
     gameEngines: Record<string, string>;
@@ -64,9 +81,9 @@ export interface FilterOptions {
     languages: Record<string, { ref_name: string; flag_code: string }>;
     gameJams: Record<string, string>;
     tags: Record<string, string>;
-    privateTags: Record<string, string>;
+    privateTags?: Record<string, string>;
     sortOptions?: Record<string, string>;
-    readingTimeOptions: Record<string, string>;
+    readingTimeOptions?: Record<string, string>;
 }
 
 export interface CurrentFilters {

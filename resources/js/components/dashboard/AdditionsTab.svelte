@@ -2,10 +2,8 @@
     import { untrack } from 'svelte';
     import { Link } from '@inertiajs/svelte';
     import { cancelAdditionRequest, fetchAdditionRequests, submitAdditionRequests, type AdditionRequest } from '@/api';
-    import { getErrorMessage, useAsyncAction } from '@/utils/async-action.svelte';
     import { toast } from '@/utils/toast';
-    import { Alert, Badge, Button, Card, EmptyState, Select, TextInput, Textarea } from '@/components/ui';
-    import type { BadgeTone } from '@/components/ui/Badge.svelte';
+    import { Alert, Button, Card } from '@/components/ui';
 
     interface AdditionsTabProps {
         recentRequests: AdditionRequest[];
@@ -20,23 +18,23 @@
     let requestsRefresh = $state(0);
     let requestSearch = $state('');
     let requestStatus = $state<'all' | 'pending' | 'processing' | 'approved' | 'rejected'>('all');
-    const submitAction = useAsyncAction();
+    let submittingRequest = $state(false);
 
     const submitRequest = async () => {
         const trimmed = requestText.trim();
-        if (!trimmed || submitAction.isLoading) return;
-        const data = await submitAction.run(
-            async () => {
-                const result = await submitAdditionRequests(trimmed);
-                if (!result.success) throw new Error(result.message || 'No requests were submitted.');
-                return result;
-            },
-            { fallbackError: 'An error occurred while submitting requests.' },
-        );
-        if (!data) return;
-        toast.success(data.message || `Successfully submitted ${data.result.success_count} request(s)!`);
-        requestText = '';
-        requestsRefresh++;
+        if (!trimmed || submittingRequest) return;
+        submittingRequest = true;
+        try {
+            const data = await submitAdditionRequests(trimmed);
+            if (!data.success) throw new Error(data.message || 'No requests were submitted.');
+            toast.success(data.message || `Successfully submitted ${data.result.success_count} request(s)!`);
+            requestText = '';
+            requestsRefresh++;
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'An error occurred while submitting requests.');
+        } finally {
+            submittingRequest = false;
+        }
     };
 
     const cancelRequest = async (id: number) => {
@@ -44,7 +42,7 @@
             await cancelAdditionRequest(id);
             requestsRefresh++;
         } catch (error) {
-            toast.error(getErrorMessage(error, 'Failed to cancel addition request.'));
+            toast.error(error instanceof Error ? error.message : 'Failed to cancel addition request.');
         }
     };
 
@@ -59,7 +57,7 @@
                 if (active) requests = result;
             })
             .catch((error) => {
-                if (active) requestsError = getErrorMessage(error, 'Failed to load addition requests.');
+                if (active) requestsError = error instanceof Error ? error.message : 'Failed to load addition requests.';
             })
             .finally(() => {
                 if (active) requestsLoading = false;
@@ -86,39 +84,55 @@
         }),
     );
 
-    const statusBadgeTones: Record<string, BadgeTone> = {
-        yellow: 'warning',
-        green: 'success',
-        red: 'danger',
+    const getStatusBadgeClasses = (color: string) => {
+        switch (color) {
+            case 'warning':
+            case 'yellow':
+                return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400';
+            case 'info':
+            case 'blue':
+                return 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400';
+            case 'success':
+            case 'green':
+                return 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400';
+            case 'danger':
+            case 'red':
+                return 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300';
+            default:
+                return 'bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400';
+        }
     };
 </script>
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
     <div class="space-y-6 lg:col-span-2">
-        <Card variant="flat" padding="lg">
-            <h2 class="mb-4 text-title font-semibold text-fg">Request VN Addition</h2>
-            <p class="mb-3 text-sm text-fg-muted">
+        <Card padding="lg">
+            <h2 class="mb-4 text-lg font-semibold text-gray-900 dark:text-white">Request VN Addition</h2>
+            <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">
                 Submit URLs for visual novels you'd like to see added to the site. We support itch.io, Steam, and other platforms. You can submit
                 multiple URLs at once, one per line.
             </p>
             <div class="space-y-3">
-                <Textarea
-                    id="game-urls"
-                    label="Game URLs"
-                    bind:value={requestText}
-                    rows={5}
-                    placeholder="https://developer.itch.io/game-name&#10;https://store.steampowered.com/app/123456/game-name&#10;..."
-                />
+                <div>
+                    <label for="game-urls" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Game URLs</label>
+                    <textarea
+                        id="game-urls"
+                        bind:value={requestText}
+                        rows={5}
+                        placeholder="https://developer.itch.io/game-name&#10;https://store.steampowered.com/app/123456/game-name&#10;..."
+                        class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                    ></textarea>
+                </div>
                 <div class="flex gap-2">
                     <Button
                         type="button"
                         variant="solid"
                         tone="primary"
                         onclick={submitRequest}
-                        disabled={submitAction.isLoading || !requestText.trim()}
-                        loading={submitAction.isLoading}
+                        disabled={submittingRequest || !requestText.trim()}
+                        loading={submittingRequest}
                     >
-                        {submitAction.isLoading ? 'Submitting...' : 'Submit Requests'}
+                        {submittingRequest ? 'Submitting...' : 'Submit Requests'}
                     </Button>
                     <Button type="button" variant="soft" tone="neutral" onclick={() => (requestText = '')}>Clear</Button>
                 </div>
@@ -136,34 +150,38 @@
     </div>
 
     <div class="space-y-6 lg:col-span-3">
-        <Card variant="flat" padding="lg">
+        <Card padding="lg">
             <div class="mb-6 flex items-center justify-between">
-                <h2 class="text-title font-semibold text-fg">My Requests</h2>
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">My Requests</h2>
                 {#if !requestsLoading && !requestsError}
-                    <span class="text-sm text-fg-faint">{filteredRequests.length} request(s)</span>
+                    <span class="text-sm text-gray-500 dark:text-gray-400">{filteredRequests.length} request(s)</span>
                 {/if}
             </div>
             <div class="mb-6 flex flex-col gap-4 sm:flex-row">
                 <div class="flex-1">
-                    <TextInput
-                        type="text"
+                    <input
                         placeholder="Search by URL or status..."
-                        aria-label="Search addition requests"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                        type="text"
                         bind:value={requestSearch}
                     />
                 </div>
                 <div>
-                    <Select aria-label="Filter addition requests by status" bind:value={requestStatus}>
+                    <select
+                        aria-label="Filter addition requests by status"
+                        bind:value={requestStatus}
+                        class="rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                    >
                         <option value="all">All Requests</option>
                         <option value="pending">Pending</option>
                         <option value="processing">Processing</option>
                         <option value="approved">Approved</option>
                         <option value="rejected">Rejected</option>
-                    </Select>
+                    </select>
                 </div>
             </div>
             {#if requestsLoading}
-                <p role="status" class="py-8 text-center text-sm text-fg-muted">Loading requests…</p>
+                <p role="status" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">Loading requests…</p>
             {:else if requestsError}
                 <Alert title="Could not load requests" tone="danger">
                     <p>{requestsError}</p>
@@ -174,9 +192,9 @@
             {:else if filteredRequests.length > 0}
                 <div class="space-y-2">
                     {#each filteredRequests as req (req.id)}
-                        <div class="flex items-center justify-between rounded-lg border border-border bg-surface-alt p-3">
+                        <div class="flex items-center justify-between rounded-lg bg-gray-50 p-3 dark:bg-gray-700/50">
                             <div class="min-w-0 flex-1">
-                                <div class="truncate text-sm font-medium text-fg">
+                                <div class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
                                     {req.game?.name || req.game_url}
                                 </div>
                                 {#if req.game}
@@ -184,16 +202,18 @@
                                         href={req.game_url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        class="mt-1 block truncate text-xs text-fg-muted hover:text-fg hover:underline"
+                                        class="mt-1 block truncate text-xs text-gray-500 hover:text-gray-700 hover:underline dark:text-gray-400 dark:hover:text-gray-200"
                                     >
                                         {req.game_url}
                                     </a>
                                 {/if}
-                                <Badge tone={statusBadgeTones[req.status_color] ?? 'neutral'} class="mt-1">{req.status_label}</Badge>
+                                <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {getStatusBadgeClasses(req.status_color)}">
+                                    {req.status_label}
+                                </span>
                             </div>
                             <div class="ml-3 flex items-center gap-3">
                                 {#if req.status === 'approved' && req.game}
-                                    <Link href={route('games.show', req.game.slug)} class="text-xs text-fg-muted hover:text-fg hover:underline">
+                                    <Link href={route('games.show', req.game.slug)} class="text-xs text-blue-600 hover:underline dark:text-blue-400">
                                         View entry
                                     </Link>
                                 {/if}
@@ -205,12 +225,14 @@
                     {/each}
                 </div>
             {:else}
-                <EmptyState
-                    title="No requests found"
-                    description={requestSearch || requestStatus !== 'all'
-                        ? 'Try another search or status filter.'
-                        : "You haven't submitted any addition requests yet."}
-                />
+                <div class="py-8 text-center">
+                    <div class="text-sm font-medium text-gray-500 dark:text-gray-400">No requests found</div>
+                    <div class="text-xs text-gray-400 dark:text-gray-500">
+                        {requestSearch || requestStatus !== 'all'
+                            ? 'Try another search or status filter.'
+                            : "You haven't submitted any addition requests yet."}
+                    </div>
+                </div>
             {/if}
         </Card>
     </div>

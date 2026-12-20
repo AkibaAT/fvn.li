@@ -145,8 +145,8 @@
 
     {#if !routeGraph?.has_graph_data}
         <div class="flex flex-col items-center justify-center py-20">
-            <div class="text-lg text-fg-muted">Route graph data is generated when the game is parsed.</div>
-            <p class="mt-2 text-sm text-fg-faint">This view will appear after the parser has produced route graph data.</p>
+            <div class="text-fg-muted text-lg">Route graph data is generated when the game is parsed.</div>
+            <p class="text-fg-faint mt-2 text-sm">This view will appear after the parser has produced route graph data.</p>
         </div>
     {:else}
         <RouteMapToolbar

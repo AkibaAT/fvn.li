@@ -4,33 +4,19 @@ import { describe, expect, test } from 'vitest';
 import Button from './Button.svelte';
 
 describe('Button', () => {
-    test('uses the accent as the primary action color', () => {
+    test('uses the requested tone, variant, and size classes', () => {
         render(Button, {
             props: {
-                tone: 'primary',
-                variant: 'solid',
+                tone: 'warning',
+                variant: 'outline',
                 size: 'xs',
             },
         });
 
         const button = screen.getByRole('button');
 
-        expect([...button.classList]).toEqual(expect.arrayContaining(['bg-accent', 'text-on-accent', 'min-h-7', 'text-xs']));
-        expect(button.classList.contains('bg-blue-600')).toBe(false);
-    });
-
-    test('keeps non-destructive tones on the neutral scale', () => {
-        render(Button, {
-            props: {
-                tone: 'warning',
-                variant: 'outline',
-            },
-        });
-
-        const button = screen.getByRole('button');
-
-        expect(button.classList.contains('border-border-strong')).toBe(true);
-        expect([...button.classList].some((className) => className.includes('amber'))).toBe(false);
+        expect([...button.classList]).toEqual(expect.arrayContaining(['border-amber-200', 'text-amber-800', 'min-h-7', 'text-xs']));
+        expect(button.classList.contains('bg-amber-600')).toBe(false);
     });
 
     test('renders inertia=false hrefs as plain anchors for redirect endpoints', () => {

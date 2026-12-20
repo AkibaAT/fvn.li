@@ -49,9 +49,13 @@
     .prompt {
         font-size: 10px;
         font-style: italic;
-        color: var(--text-faint);
+        color: #6b7280;
         margin-top: 4px;
         white-space: normal;
         word-wrap: break-word;
+    }
+
+    :global(.dark) .prompt {
+        color: #9ca3af;
     }
 </style>

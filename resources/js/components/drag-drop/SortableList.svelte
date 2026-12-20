@@ -60,7 +60,7 @@
             {#if activeItem && overlay}
                 {@render overlay(activeItem)}
             {:else if activeItem}
-                <div class="rounded-lg border border-border-strong bg-surface text-fg">
+                <div class="border-border-strong bg-surface text-fg rounded-lg border">
                     {@render renderChild(activeItem, -1, false, () => {})}
                 </div>
             {/if}

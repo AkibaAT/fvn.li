@@ -2,15 +2,15 @@
     import { refreshPage } from '@/utils/refreshPage';
     import SeoHead from '@/components/seo/SeoHead.svelte';
     import TinyMCEEditor from '@/components/editor/TinyMCEEditor.svelte';
+    import ChevronLeftIcon from '@/components/icons/ChevronLeft.svelte';
     import PencilIcon from '@/components/icons/Pencil.svelte';
     import StarIcon from '@/components/icons/Star.svelte';
-    import ReviewTextControls, { useReviewStyleString } from '@/components/ReviewTextControls.svelte';
+    import ReviewTextControls, { useReviewTextStyles } from '@/components/ReviewTextControls.svelte';
     import { Link, page } from '@inertiajs/svelte';
-    import { Badge, Button, Card, Checkbox, Field, PlatformIcon, Stars } from '@/components/ui';
+    import { Button, Card, Checkbox, PlatformIcon, Stars } from '@/components/ui';
     import type { SharedData } from '@/types';
     import { submitUserReview } from '@/api/user-reviews';
     import PageHeader from '@/components/layout/PageHeader.svelte';
-    import StickyBackBar from '@/components/layout/StickyBackBar.svelte';
     import { formatLocalDate } from '@/utils/date-formatting';
 
     interface ReviewGame {
@@ -66,7 +66,10 @@
     const authorName = $derived(review.user?.name ?? review.rater?.name ?? 'Unknown');
     const isUserReview = $derived(Boolean(review.user));
     const isOwnReview = $derived(isUserReview && review.source_platform === 'fvn_li' && currentUserId === review.user?.id);
-    const reviewStyles = useReviewStyleString();
+    const reviewStyles = useReviewTextStyles();
+    const reviewStyle = $derived(
+        `max-width: ${reviewStyles.maxWidth}; font-size: ${reviewStyles.fontSize}; line-height: ${reviewStyles.lineHeight}; margin: ${reviewStyles.margin};`,
+    );
 
     function setEditing(editing: boolean) {
         editRating = review.rating;
@@ -99,10 +102,15 @@
 
 <SeoHead {metaTags} title={`Review by ${authorName}`} />
 
-<StickyBackBar
-    href={review.game ? route('games.show', review.game.slug) : route('ratings.index')}
-    label={review.game ? `Back to ${review.game.name}` : 'Back to Ratings'}
-/>
+<div class="sticky top-[4.5rem] z-40 mb-5 flex border-b border-gray-200 bg-gray-100 px-4 py-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+    <Link
+        href={review.game ? route('games.show', review.game.slug) : route('ratings.index')}
+        class="inline-flex items-center text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+    >
+        <ChevronLeftIcon class="mr-1 h-5 w-5" />
+        {review.game ? `Back to ${review.game.name}` : 'Back to Ratings'}
+    </Link>
+</div>
 
 <div class="space-y-6">
     <Card padding="lg">
@@ -114,18 +122,20 @@
                     {/if}
                     <span>Review by</span>
                     {#if isUserReview && review.user}
-                        <Link href={route('users.reviews', review.user.id)} class="font-medium text-fg hover:underline">
+                        <Link href={route('users.reviews', review.user.id)} class="font-medium text-gray-800 hover:underline dark:text-gray-100">
                             {authorName}
                         </Link>
                     {:else if review.rater}
-                        <Link href={route('raters.show', review.rater.id)} class="font-medium text-fg hover:underline">
+                        <Link href={route('raters.show', review.rater.id)} class="font-medium text-gray-800 hover:underline dark:text-gray-100">
                             {authorName}
                         </Link>
                     {:else}
-                        <span class="font-medium text-fg">{authorName}</span>
+                        <span class="font-medium text-gray-800 dark:text-gray-100">{authorName}</span>
                     {/if}
                     {#if review.source_platform === 'fvn_li'}
-                        <Badge variant="outline" tone="neutral">FVN.li</Badge>
+                        <span class="rounded bg-blue-100 px-1 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                            FVN.li
+                        </span>
                     {:else if review.rater?.external_platform}
                         <PlatformIcon platform={review.rater.external_platform} />
                     {/if}
@@ -137,11 +147,8 @@
             {/snippet}
             {#snippet actions()}
                 <div class="flex items-center gap-2">
-                    {#if review.review && review.is_reviewed && !isEditing}
-                        <ReviewTextControls />
-                    {/if}
                     <Stars rating={review.rating} />
-                    <span class="font-semibold text-fg">{review.rating}/5</span>
+                    <span class="font-semibold text-gray-700 dark:text-gray-300">{review.rating}/5</span>
                 </div>
                 {#if isOwnReview && review.game && !isEditing}
                     <Button type="button" variant="soft" tone="primary" size="sm" onclick={() => setEditing(true)} class="gap-1.5">
@@ -153,11 +160,15 @@
         </PageHeader>
     </Card>
 
+    {#if review.review && review.is_reviewed && !isEditing}
+        <ReviewTextControls />
+    {/if}
+
     <Card padding="lg">
         {#if isEditing && review.game}
             <form onsubmit={handleEditSubmit} class="space-y-4">
                 <fieldset>
-                    <legend class="mb-1 block text-xs text-fg-muted">Rating *</legend>
+                    <legend class="mb-1 block text-xs text-gray-500 dark:text-gray-400">Rating *</legend>
                     <div class="flex items-center gap-1">
                         {#each Array(5) as _, i (i)}
                             {@const starValue = i + 1}
@@ -170,22 +181,23 @@
                                 onclick={() => (editRating = starValue)}
                                 onmouseenter={() => (editHoveredRating = starValue)}
                                 onmouseleave={() => (editHoveredRating = 0)}
-                                class="focus:outline-hidden"
+                                class="focus:outline-none"
                                 ariaLabel="{starValue} star{starValue !== 1 ? 's' : ''}"
                             >
                                 <StarIcon
                                     class="h-7 w-7 cursor-pointer transition-colors {isActive
-                                        ? 'rating-star'
-                                        : 'fill-border text-border hover:fill-rating/60 hover:text-rating/60'}"
+                                        ? 'fill-yellow-400 text-yellow-400'
+                                        : 'fill-gray-300 text-gray-300 hover:fill-yellow-200 hover:text-yellow-200 dark:fill-gray-600 dark:text-gray-600'}"
                                 />
                             </Button>
                         {/each}
                         {#if editRating > 0}
-                            <span class="ml-2 text-sm text-fg-faint">{editRating}/5</span>
+                            <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">{editRating}/5</span>
                         {/if}
                     </div>
                 </fieldset>
-                <Field id="edit-review-text" label="Review (optional)" error={editError ?? undefined}>
+                <div>
+                    <label for="edit-review-text" class="mb-1 block text-xs text-gray-500 dark:text-gray-400">Review (optional)</label>
                     <TinyMCEEditor
                         id="edit-review-text"
                         ariaLabel="Review (optional)"
@@ -196,9 +208,12 @@
                         disableImages
                         reviewMode
                     />
-                </Field>
+                </div>
                 {#if editReviewText.trim().length > 0}
                     <Checkbox bind:checked={editHasSpoilers} label="Mark the whole review as a spoiler" />
+                {/if}
+                {#if editError}
+                    <div class="text-sm text-red-600 dark:text-red-400">{editError}</div>
                 {/if}
                 <div class="flex items-center gap-2">
                     <Button type="submit" variant="solid" tone="primary" disabled={editRating === 0 || editIsSubmitting} loading={editIsSubmitting}>
@@ -211,14 +226,22 @@
             {#if review.review && review.is_reviewed}
                 <div>
                     {#if review.has_spoilers}
-                        <Badge variant="outline" tone="warning" class="mr-1 mb-2">Spoilers</Badge>
+                        <span
+                            class="mr-1 mb-2 inline-block rounded bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                        >
+                            Spoilers
+                        </span>
                     {/if}
                     {#if review.has_spoilers && !spoilerRevealed}
                         <Button type="button" variant="outline" tone="warning" size="sm" onclick={() => (spoilerRevealed = true)}>
                             This review contains spoilers. Click to reveal.
                         </Button>
                     {:else if review.review}
-                        <div class="prose max-w-none text-fg-muted dark:prose-invert" class:fvn-review={isUserReview} style={reviewStyles.css}>
+                        <div
+                            class="prose max-w-none text-gray-700 dark:text-gray-300 dark:prose-invert"
+                            class:fvn-review={isUserReview}
+                            style={reviewStyle}
+                        >
                             <!-- eslint-disable-next-line svelte/no-at-html-tags -->
                             {@html review.review}
                         </div>
@@ -226,7 +249,7 @@
                 </div>
             {/if}
             {#if !review.review}
-                <p class="text-fg-muted italic">Rating only, no written review.</p>
+                <p class="text-gray-500 italic dark:text-gray-400">Rating only, no written review.</p>
             {/if}
         {/if}
     </Card>

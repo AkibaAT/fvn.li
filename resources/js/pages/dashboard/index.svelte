@@ -3,21 +3,19 @@
     import BugReports from '@/components/dashboard/BugReports.svelte';
     import ConnectedAccounts from '@/components/dashboard/ConnectedAccounts.svelte';
     import AdditionsTab from '@/components/dashboard/AdditionsTab.svelte';
+    import ApiTokens from '@/components/dashboard/ApiTokens.svelte';
     import MyGamesTab from '@/components/dashboard/MyGamesTab.svelte';
+    import PrivateTagsManager from '@/components/dashboard/PrivateTagsManager.svelte';
     import SearchPreferencesTab from '@/components/dashboard/SearchPreferencesTab.svelte';
     import NotificationSettings from '@/components/dashboard/NotificationSettings.svelte';
-    import ApiTokens from '@/components/dashboard/ApiTokens.svelte';
-    import PrivateTagsManager from '@/components/dashboard/PrivateTagsManager.svelte';
     import PageHeader from '@/components/layout/PageHeader.svelte';
     import type { NotificationPreferences } from '@/api/user-preferences';
     import { deleteAccount } from '@/api/dashboard';
     import { toast } from '@/utils/toast';
-    import { getErrorMessage } from '@/utils/async-action.svelte';
-    import { useUrlTab } from '@/hooks/useUrlTab.svelte';
-    import { Link } from '@inertiajs/svelte';
-    import { Button, Card, TabBar } from '@/components/ui';
+    import { Link, page, router } from '@inertiajs/svelte';
+    import { SvelteURL } from 'svelte/reactivity';
+    import { Button, Card } from '@/components/ui';
     import type { User, SocialAccount } from '@/types';
-    import type { GameClickStatsMap, GameSummary } from '@/types/my-games';
     interface AdditionRequest {
         id: number;
         game_url: string;
@@ -30,6 +28,22 @@
         rejection_reason?: string;
         game?: { id: number; name: string; slug: string };
         reviewer?: { name: string };
+    }
+    interface GameSummary {
+        id: number;
+        name: string;
+        slug: string;
+        thumb_url?: string | null;
+        has_additional_links?: boolean;
+        platform?: 'itch_io' | 'steam' | 'other';
+    }
+    interface GameClickStats {
+        page_views_total: number;
+        page_views_unique: number;
+        external_project_total: number;
+        external_project_unique: number;
+        custom_link_clicks_total: number;
+        custom_link_clicks_unique: number;
     }
     interface IgnoredGame {
         id: number;
@@ -45,7 +59,7 @@
         socialAccounts: Record<string, SocialAccount>;
         itchioData: { username?: string };
         myGames: GameSummary[];
-        myGamesClickStats: GameClickStatsMap | null;
+        myGamesClickStats: { [gameId: string]: GameClickStats } | null;
         notificationPreferences: NotificationPreferences;
         recentRequests: AdditionRequest[];
         ignoredGames: IgnoredGame[];
@@ -97,20 +111,37 @@
     });
 
     // --- Tab state ---
-    type Tab = 'account' | 'my-games' | 'additions' | 'search' | 'private-tags';
+    type Tab = 'account' | 'my-games' | 'additions' | 'search' | 'private-tags' | 'api';
     const hasItchio = $derived(!!itchioData?.username);
-    const tabs: { id: Tab; label: string }[] = [
+    const allTabs: { id: Tab; label: string; condition?: boolean }[] = [
         { id: 'account', label: 'Account' },
         { id: 'my-games', label: 'My Games' },
         { id: 'additions', label: 'VN Additions' },
         { id: 'search', label: 'Search Preferences' },
         { id: 'private-tags', label: 'Private Tags' },
+        { id: 'api', label: 'API Access' },
     ];
-    const urlTab = useUrlTab<Tab>(
-        tabs.map((t) => t.id),
-        'account',
-        { readHash: true },
-    );
+    const tabs = $derived(allTabs.filter((t) => t.condition !== false));
+
+    function tabFromUrl(): Tab {
+        const url = new SvelteURL(typeof window !== 'undefined' ? window.location.href : page.url, 'http://localhost');
+        const tab = url.searchParams.get('tab') ?? url.hash.slice(1);
+        if (tab === 'my-games' || tab === 'additions' || tab === 'search' || tab === 'private-tags' || tab === 'api') return tab;
+        return 'account';
+    }
+    let activeTab = $state<Tab>(tabFromUrl());
+
+    function setTab(tab: Tab) {
+        if (tab === activeTab) return;
+        activeTab = tab;
+        if (typeof window !== 'undefined') {
+            const url = new SvelteURL(window.location.href);
+            if (tab === 'account') url.searchParams.delete('tab');
+            else url.searchParams.set('tab', tab);
+            url.hash = '';
+            router.push({ url: `${url.pathname}${url.search}${url.hash}`, preserveState: true, preserveScroll: true });
+        }
+    }
 
     const handleExportData = () => {
         if (typeof window !== 'undefined') window.location.href = route('browser-api.user.export');
@@ -126,7 +157,7 @@
             window.location.assign(route('home'));
         } catch (error) {
             deletingAccount = false;
-            toast.error(getErrorMessage(error, 'Failed to delete account.'));
+            toast.error(error instanceof Error ? error.message : 'Failed to delete account.');
         }
     }
 </script>
@@ -135,27 +166,47 @@
 
 <PageHeader title={metaTags?.title || 'Dashboard'} class="mb-6" />
 
-<TabBar {tabs} active={urlTab.activeTab} onSelect={(tab) => urlTab.setTab(tab as Tab)} ariaLabel="Dashboard tabs" />
+<div class="mb-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="-mb-px flex flex-wrap gap-x-6" aria-label="Dashboard tabs" role="tablist">
+        {#each tabs as tab (tab.id)}
+            <Button
+                type="button"
+                variant="link"
+                tone="info"
+                onclick={() => setTab(tab.id)}
+                class="border-b-2 px-1 py-3 text-sm font-medium transition-colors {activeTab === tab.id
+                    ? 'border-indigo-500 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
+                    : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:border-gray-600 dark:hover:text-gray-300'}"
+                aria-selected={activeTab === tab.id}
+                role="tab"
+            >
+                {tab.label}
+            </Button>
+        {/each}
+    </div>
+</div>
 
 <BugReports initialReports={activeBugReports || []} openReportId={openBugReportId()} />
 
-<div hidden={urlTab.activeTab !== 'account'}>
+{#if activeTab === 'account'}
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div class="space-y-6 lg:col-span-3">
-            <Card variant="flat" padding="lg">
-                <h2 class="mb-4 text-title font-semibold text-fg">Profile Information</h2>
+            <Card padding="lg">
+                <h2 class="mb-4 text-lg font-semibold text-gray-900 dark:text-white">Profile Information</h2>
                 <div class="flex items-center gap-4">
                     {#if user.avatar}
                         <img src={user.avatar} alt={user.name} class="h-16 w-16 rounded-full" />
                     {:else}
-                        <div class="flex h-16 w-16 items-center justify-center rounded-full bg-surface-alt text-xl font-bold text-fg-muted">
+                        <div
+                            class="flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-xl font-bold text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+                        >
                             {user.name?.charAt(0)?.toUpperCase() || '?'}
                         </div>
                     {/if}
                     <div>
-                        <div class="text-lg font-semibold text-fg">{user.name}</div>
+                        <div class="text-lg font-semibold text-gray-900 dark:text-white">{user.name}</div>
                         {#if user.email}
-                            <div class="text-sm text-fg-faint">{user.email}</div>
+                            <div class="text-sm text-gray-500 dark:text-gray-400">{user.email}</div>
                         {/if}
                     </div>
                 </div>
@@ -164,7 +215,7 @@
                         <Button type="button" variant="solid" tone="primary" onclick={handleExportData}>Export My Data</Button>
                         <Link
                             href={route('users.reviews', user.id)}
-                            class="inline-flex items-center rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-fg transition-colors hover:border-fg"
+                            class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                         >
                             My Reviews
                         </Link>
@@ -173,18 +224,17 @@
             </Card>
 
             <NotificationSettings preferences={notificationPreferences} hasDiscord={connectedProviders.includes('discord')} {vapidPublicKey} />
-            <ApiTokens />
         </div>
 
         <div class="space-y-6 lg:col-span-2">
-            <Card variant="flat" padding="lg">
-                <h2 class="mb-4 text-title font-semibold text-fg">Connected Accounts</h2>
+            <Card padding="lg">
+                <h2 class="mb-4 text-lg font-semibold text-gray-900 dark:text-white">Connected Accounts</h2>
                 <ConnectedAccounts {user} {connectedProviders} {socialAccounts} />
             </Card>
 
-            <Card variant="flat" padding="lg">
-                <h2 class="mb-4 text-title font-semibold text-red-600 dark:text-red-400">Delete Account</h2>
-                <p class="mb-4 text-sm text-fg-muted">
+            <Card padding="lg">
+                <h2 class="mb-4 text-lg font-semibold text-red-600 dark:text-red-400">Delete Account</h2>
+                <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">
                     Permanently delete your account, saved lists, reading progress, and reviews posted on FVN.li. This cannot be undone. You can
                     export your data first.
                 </p>
@@ -194,17 +244,20 @@
             </Card>
         </div>
     </div>
-</div>
+{/if}
 
-<div hidden={urlTab.activeTab !== 'my-games'}>
+<!-- Tab components stay mounted and are toggled with `hidden` so their local
+     state (drafts, saved preferences, ignored games) survives tab switches. -->
+
+<div hidden={activeTab !== 'my-games'}>
     <MyGamesTab {hasItchio} {itchioData} {myGames} {myGamesClickStats} />
 </div>
 
-<div hidden={urlTab.activeTab !== 'additions'}>
+<div hidden={activeTab !== 'additions'}>
     <AdditionsTab recentRequests={recentRequestsInitial || []} />
 </div>
 
-<div hidden={urlTab.activeTab !== 'search'}>
+<div hidden={activeTab !== 'search'}>
     <SearchPreferencesTab
         languagePreferences={languagePreferencesInitial || []}
         {availableLanguages}
@@ -215,6 +268,10 @@
     />
 </div>
 
-<div hidden={urlTab.activeTab !== 'private-tags'}>
+<div hidden={activeTab !== 'private-tags'}>
     <PrivateTagsManager />
+</div>
+
+<div hidden={activeTab !== 'api'}>
+    <ApiTokens />
 </div>

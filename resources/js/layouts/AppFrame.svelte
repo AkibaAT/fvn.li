@@ -1,16 +1,14 @@
 <script lang="ts">
-    import { toast } from '@/utils/toast';
     import type { Snippet } from 'svelte';
-    import { page, router } from '@inertiajs/svelte';
+    import { page } from '@inertiajs/svelte';
     import { onMount } from 'svelte';
     import Container from '@/components/Container.svelte';
     import Footer from '@/components/footer/Footer.svelte';
-    import Toast from '@/components/Toast.svelte';
+    import Toast, { notify } from '@/components/Toast.svelte';
     import Header from '@/components/layout/Header.svelte';
     import FlashMessages from '@/components/layout/FlashMessages.svelte';
     import { useRouteAccessibility } from '@/hooks/useAccessibility.svelte';
     import { syncPushSubscription } from '@/utils/push';
-    import type { SharedData } from '@/types';
 
     interface Props {
         children: Snippet;
@@ -19,17 +17,16 @@
     let { children }: Props = $props();
 
     const FULL_WIDTH_PAGES = new Set(['games/route-map']);
-    const sharedProps = $derived(page.props as unknown as SharedData);
-    let isFullWidth = $derived(FULL_WIDTH_PAGES.has(page.component));
-    const flash = $derived(sharedProps.flash ?? {});
-    const userId = $derived(sharedProps.auth?.user?.id ?? null);
+    let isFullWidth = $derived(FULL_WIDTH_PAGES.has((page as any).component as string));
+    const flash = $derived(((page.props as any)?.flash ?? {}) as { message?: string; error?: string });
+    const userId = $derived((page.props as any)?.auth?.user?.id ?? null);
     let pushReady = $state(false);
 
     useRouteAccessibility();
 
     $effect(() => {
-        if (flash?.message) toast.success(String(flash.message));
-        if (flash?.error) toast.error(String(flash.error));
+        if (flash?.message) notify(String(flash.message), 'success');
+        if (flash?.error) notify(String(flash.error), 'error');
     });
 
     onMount(() => {
@@ -71,32 +68,30 @@
             lastFocusedId = null;
         };
 
-        const removeStart = router.on('start', onStart);
-        const removeNavigate = router.on('navigate', onComplete);
-        const removeFinish = router.on('finish', onComplete);
+        document.addEventListener('inertia:start', onStart as EventListener);
+        document.addEventListener('inertia:navigate', onComplete as EventListener);
+        document.addEventListener('inertia:finish', onComplete as EventListener);
 
         return () => {
-            removeStart();
-            removeNavigate();
-            removeFinish();
+            document.removeEventListener('inertia:start', onStart as EventListener);
+            document.removeEventListener('inertia:navigate', onComplete as EventListener);
+            document.removeEventListener('inertia:finish', onComplete as EventListener);
         };
     });
 </script>
 
-<a href="#main-content" class="skip-link rounded-md border-2 border-ink bg-sticker px-4 py-2 font-display font-bold text-on-sticker zine-shadow-sm">
+<a
+    href="#main-content"
+    class="skip-link rounded-lg bg-blue-600 px-4 py-2 font-medium text-white shadow-lg ring-offset-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+>
     Skip to main content
 </a>
 
-<div class="flex min-h-screen flex-col text-fg">
+<div class="flex min-h-screen flex-col bg-gray-50 dark:bg-[#060a16]">
     <Header />
-    <FlashMessages message={flash?.message ?? undefined} error={flash?.error ?? undefined} />
+    <FlashMessages message={flash?.message} error={flash?.error} />
 
-    <main
-        id="main-content"
-        tabindex="-1"
-        class="main-content flex-1 scroll-mt-16 {isFullWidth ? 'full-width' : 'pt-5 pb-8 sm:pt-7 sm:pb-10 lg:pt-9 lg:pb-12'}"
-        aria-label="Main content"
-    >
+    <main id="main-content" tabindex="-1" class="main-content flex-1 scroll-mt-28 {isFullWidth ? 'full-width' : 'py-8'}" aria-label="Main content">
         {#if isFullWidth}
             {@render children()}
         {:else}
@@ -132,5 +127,9 @@
         overflow: visible;
         clip: auto;
         white-space: normal;
+    }
+
+    .main-content:not(.full-width) :global(> div) {
+        max-width: 1340px;
     }
 </style>

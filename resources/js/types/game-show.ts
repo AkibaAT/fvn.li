@@ -1,6 +1,4 @@
-import type { GameCardGame } from '@/hooks/useGameCard.svelte';
 import type { MetaTags } from '@/types/meta-tags';
-import type { Game as BaseGame, PaginationMeta } from '@/types';
 
 interface Tag {
     id: number;
@@ -11,7 +9,7 @@ interface Tag {
     pivot: any;
 }
 
-export interface GameJam {
+interface GameJam {
     id: number;
     name: string;
     slug?: string;
@@ -113,20 +111,37 @@ interface UserReview {
     updated_at: string;
 }
 
-interface Game extends BaseGame {
+interface Game {
+    id: number;
+    name: string;
+    slug: string;
+    effective_name: string;
+    description?: string;
     full_description?: string;
     custom_name?: string;
     custom_description?: string;
     effective_description?: string;
     has_custom_page?: boolean;
     view_mode?: 'custom' | 'original';
+    thumb_url?: string;
     optimized_thumbnail_url?: string;
     rating?: number;
+    rating_score?: number;
+    rating_count?: number;
+    initially_published_at?: string;
+    authors?: string;
+    game_engine?: string;
+    status?: string;
+    is_nsfw?: boolean;
+    is_paid?: boolean;
+    has_demo?: boolean;
+    min_price?: number;
     currency?: string;
     current_price?: number;
     original_price?: number;
     formatted_current_price?: string;
     formatted_original_price?: string;
+    is_on_sale?: boolean;
     sale_discount_percent?: number;
     discount_percentage?: number;
     url?: Record<string, string> | string;
@@ -161,12 +176,13 @@ interface Game extends BaseGame {
     [key: string]: any;
 }
 
-export type { PaginationMeta };
-
-export interface GameFact {
-    label: string;
-    value: string;
-    hint?: string;
+export interface PaginationMeta {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number;
+    to: number;
 }
 
 interface Paginated<T> {
@@ -223,6 +239,18 @@ interface PublicList {
     user: { id: number; name: string; avatar?: string };
 }
 
+interface SimilarGame {
+    id: number;
+    name: string;
+    slug: string;
+    thumb_url?: string;
+    authors?: string;
+    platform?: string;
+    rating_score?: number;
+    rating_count?: number;
+    status?: string;
+}
+
 interface EstimatedReadingTime {
     hours: number;
     minutes: number;
@@ -237,6 +265,7 @@ export interface GameShowProps {
     supportedLanguages?: SupportedLanguage[];
     englishStats?: LanguageStats;
     primaryStats?: LanguageStats;
+    primaryLanguageLabel?: string;
     versionCharacterCounts?: Record<number, number>;
     versionHasFileStats?: Record<number, boolean>;
     versionHasDialogueLines?: Record<number, boolean>;
@@ -251,8 +280,8 @@ export interface GameShowProps {
     userReview?: UserReview | null;
     publicLists?: PublicList[];
     publicListsCount?: number;
-    similarGames?: GameCardGame[];
-    developerGames?: GameCardGame[];
+    similarGames?: SimilarGame[];
+    developerGames?: SimilarGame[];
     estimatedReadingTime?: EstimatedReadingTime | null;
     metaTags?: MetaTags;
 }

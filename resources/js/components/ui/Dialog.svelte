@@ -3,7 +3,8 @@
 </script>
 
 <script lang="ts">
-    import { cn } from '@/utils/cn';
+    import clsx from 'clsx';
+    import { twMerge } from 'tailwind-merge';
     import type { Snippet } from 'svelte';
     import Button from './Button.svelte';
     import XMarkIcon from '@/components/icons/XMark.svelte';
@@ -53,9 +54,13 @@
 
     const titleId = $derived(labelledBy ?? (title ? `dialog-title-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined));
     const shellClass = $derived(
-        cn('m-auto max-h-[90vh] w-[calc(100%-2rem)] overflow-hidden rounded-lg border border-border bg-surface p-0 text-fg backdrop:bg-black/50',
+        twMerge(
+            clsx(
+                'm-auto max-h-[90vh] w-[calc(100%-2rem)] overflow-hidden rounded-lg border border-gray-200 bg-white p-0 text-gray-900 shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100',
                 sizeClasses[size],
-                className),
+                className,
+            ),
+        ),
     );
 
     $effect(() => {
@@ -63,10 +68,6 @@
 
         if (open && !dialogEl.open) {
             openerEl = document.activeElement as HTMLElement | null;
-            if (!document.querySelector('dialog:modal')) {
-                const root = document.documentElement;
-                root.style.setProperty('--page-scrollbar-width', `${window.innerWidth - root.clientWidth}px`);
-            }
             dialogEl.showModal();
             const element = dialogEl;
             return () => {
@@ -103,20 +104,20 @@
     }}
 >
     {#if title}
-        <div class="flex items-center justify-between border-b border-border px-6 py-4">
-            <h2 id={titleId} class="text-title font-semibold text-fg">{title}</h2>
+        <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+            <h2 id={titleId} class="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
             <Button variant="ghost" tone="neutral" size="icon-sm" onclick={close} ariaLabel={closeLabel}>
                 <XMarkIcon class="h-4 w-4" />
             </Button>
         </div>
     {/if}
 
-    <div class={cn('max-h-[calc(90vh-8rem)] overflow-y-auto px-6 py-4', bodyClass)}>
+    <div class={twMerge(clsx('max-h-[calc(90vh-8rem)] overflow-y-auto px-6 py-4', bodyClass))}>
         {@render children?.()}
     </div>
 
     {#if footer}
-        <div class="flex justify-end gap-3 border-t border-border px-6 py-4">
+        <div class="flex justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
             {@render footer()}
         </div>
     {/if}
