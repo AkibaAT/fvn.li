@@ -5,22 +5,6 @@ on:
     branches:
       - development
       - production
-  push:
-    branches:
-      - development
-      - production
-    paths:
-      - '.github/dependabot.yml'
-      - '.github/workflows/**'
-      - 'bunfig.toml'
-      - 'bun.lock'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'docker/**'
-      - '.ddev/web-build/**'
-      - 'package.json'
-      - 'scripts/check-github-actions-pinned.sh'
-      - 'scripts/check-js-dependency-sources.py'
   workflow_dispatch:
 
 permissions:
