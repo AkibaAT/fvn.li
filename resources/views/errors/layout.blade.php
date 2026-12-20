@@ -16,7 +16,7 @@
                 --error-shadow: #141226;
                 --error-dot: rgb(20 18 38 / 0.075);
                 --error-accent: #d9381c;
-                --error-accent-fg: #bf2c13;
+                --error-accent-fg: #a72611;
             }
 
             .dark {
