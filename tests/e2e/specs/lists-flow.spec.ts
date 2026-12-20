@@ -6,7 +6,7 @@ import { createGameViewFixture, type GameViewFixture } from '../support/laravel'
  * (storeVnList, toggleVnListVisibility, destroyVnList) through the real UI.
  */
 
-const baseURL = process.env.E2E_BASE_URL || 'http://web:8088';
+const baseURL = process.env.E2E_BASE_URL || 'http://ddev-fvn-li-web:8088';
 let authFixture: GameViewFixture;
 
 test.beforeAll(() => {

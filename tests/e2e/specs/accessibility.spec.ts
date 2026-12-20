@@ -13,7 +13,7 @@ import { join } from 'path';
  */
 
 const reportsDir = join(process.cwd(), 'tests/e2e/reports/accessibility');
-const baseURL = process.env.E2E_BASE_URL || 'http://web:8088';
+const baseURL = process.env.E2E_BASE_URL || 'http://ddev-fvn-li-web:8088';
 const appearances = ['light', 'dark'] as const;
 type Appearance = (typeof appearances)[number];
 let authFixture: GameViewFixture;

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { createGameViewFixture, type GameViewFixture } from '../support/laravel';
 
 let fixture: GameViewFixture;
-const baseURL = process.env.E2E_BASE_URL || 'http://web:8088';
+const baseURL = process.env.E2E_BASE_URL || 'http://ddev-fvn-li-web:8088';
 test.use({ timezoneId: 'Europe/Vienna' });
 test.beforeAll(() => {
     fixture = createGameViewFixture();
