@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Support\FeatureFlags;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -53,6 +54,7 @@ class HandleInertiaRequests extends Middleware
                 'message' => fn () => $request->session()->get('message') ?? $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            'features' => fn (): array => FeatureFlags::forFrontend($request->user()),
             'ziggy' => fn (): ?array => $request->inertia() ? null : [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),

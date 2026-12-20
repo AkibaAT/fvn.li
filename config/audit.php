@@ -147,6 +147,7 @@ return [
         'discord_channel_announcements',
         'click_stat_daily_summaries',
         'dialogue_lines',
+        'features',
         'processed_events',
         'password_reset_tokens',  // Password reset tokens
         'password_resets',        // Legacy password reset table

@@ -32,6 +32,7 @@ use App\Services\ItchIoProvider;
 use App\Services\ItchUrlSafetyValidator;
 use App\Services\LanguageMappingService;
 use App\Support\Diagnostics\DiagnosticLogManager;
+use App\Support\FeatureFlags;
 use App\Support\IconVersion;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -101,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 
         $this->configureRateLimiting();
+        FeatureFlags::register();
 
         View::share('iconVersion', IconVersion::get());
 
