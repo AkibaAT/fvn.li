@@ -67,7 +67,7 @@
         "tinymce": "8.12.0"
     },
     "optionalDependencies": {
-        "@rollup/rollup-linux-x64-gnu": "5.0.2",
+        "@rollup/rollup-linux-x64-gnu": "5.0.4",
         "@tailwindcss/oxide-linux-x64-gnu": "4.3.5",
         "lightningcss-linux-x64-gnu": "1.33.0"
     },
