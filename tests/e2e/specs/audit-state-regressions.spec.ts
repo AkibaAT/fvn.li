@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '@e2e/test';
 import { execFileSync } from 'node:child_process';
 let f;
 const errors = new WeakMap();

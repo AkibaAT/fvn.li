@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '@e2e/test';
 
 test('appearance cookie wins over stale local storage before first paint', async ({ baseURL, page }) => {
     await page.addInitScript(() => {

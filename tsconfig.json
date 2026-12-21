@@ -15,6 +15,7 @@
         "baseUrl": ".",
         "paths": {
             "@/*": ["./resources/js/*"],
+            "@e2e/*": ["./tests/e2e/support/*"],
             "ziggy-js": ["./vendor/tightenco/ziggy"]
         }
     },

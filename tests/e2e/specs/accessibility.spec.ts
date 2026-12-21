@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@e2e/test';
 import { scanPage, generateHtmlReport } from '../utils/accessibility-scanner';
 import { createGameViewFixture, type GameViewFixture } from '../support/laravel';
 import { assertStructuredHeadings, assertVisibleImagesHaveAltText } from '../support/accessibilityAssertions';
@@ -33,7 +33,6 @@ async function gotoWithAppearance(page: Page, path: string, appearance: Appearan
     }, appearance);
 
     await page.goto(path);
-    await page.waitForLoadState('networkidle');
 
     await page.evaluate((mode) => {
         localStorage.setItem('appearance', mode);
@@ -115,6 +114,7 @@ async function expectStrongFocusIndicator(locator: ReturnType<Page['locator']>) 
 async function openDashboardTab(page: Page, appearance: Appearance, hash: '' | '#my-games' | '#additions' | '#search', tabName: string) {
     await gotoAuthenticatedWithAppearance(page, `/dashboard${hash}`, appearance);
     await expect(page.getByRole('tab', { name: tabName })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText(/^Loading/)).toHaveCount(0);
 }
 
 test.beforeAll(() => {
@@ -185,6 +185,7 @@ test.describe('Accessibility Scans @accessibility', () => {
             await expect(page.getByRole('heading', { name: 'Your Bug Reports' })).toBeVisible();
             await page.getByText('Fixture dashboard bug report').click();
             await expect(page.getByRole('dialog', { name: /Bug Report #/ })).toBeVisible();
+            await expect(page.getByRole('heading', { name: /^Conversation/ })).toBeVisible();
             await scanAndAssert(page, `bug-report-conversation-${appearance}`);
 
             await page.locator('#new-comment').fill(`Follow-up details from ${appearance} accessibility workflow.`);
@@ -240,7 +241,6 @@ test.describe('Accessibility Scans @accessibility', () => {
 test.describe('Accessibility - Keyboard Navigation @accessibility', () => {
     test('Homepage keyboard navigation', async ({ page }) => {
         await page.goto('/');
-        await page.waitForLoadState('networkidle');
 
         await page.keyboard.press('Tab');
 
@@ -281,7 +281,6 @@ test.describe('Accessibility - Keyboard Navigation @accessibility', () => {
 test.describe('Accessibility - Screen Reader Support @accessibility', () => {
     test('Homepage has proper ARIA landmarks', async ({ page }) => {
         await page.goto('/');
-        await page.waitForLoadState('networkidle');
 
         const main = page.getByRole('main');
         await expect(main).toBeVisible();
@@ -295,7 +294,6 @@ test.describe('Accessibility - Screen Reader Support @accessibility', () => {
 
     test('Images have alt text', async ({ page }) => {
         await page.goto('/');
-        await page.waitForLoadState('networkidle');
 
         const images = page.locator('img');
         const count = await images.count();
@@ -310,7 +308,6 @@ test.describe('Accessibility - Screen Reader Support @accessibility', () => {
 
     test('Form inputs have labels', async ({ page }) => {
         await page.goto('/login');
-        await page.waitForLoadState('networkidle');
 
         const inputs = page.locator('input[type="text"], input[type="email"], input[type="password"]');
         const count = await inputs.count();
@@ -340,7 +337,6 @@ test.describe('Accessibility - Screen Reader Support @accessibility', () => {
 
     test('Buttons have accessible names', async ({ page }) => {
         await page.goto('/');
-        await page.waitForLoadState('networkidle');
 
         const buttons = page.locator('button, a[role="button"]');
         const count = await buttons.count();

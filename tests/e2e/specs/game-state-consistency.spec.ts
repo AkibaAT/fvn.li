@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, type Route, type TestInfo } from '@playwright/test';
+import { test, expect, type Page, type Locator, type Route, type TestInfo } from '@e2e/test';
 import type { GameViewFixture } from '../support/laravel';
 import { execFileSync } from 'node:child_process';
 let f: GameViewFixture & { gameId: number; discordServerId: number; overrideId: number };

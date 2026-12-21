@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '@e2e/test';
 import { createGameViewFixture, type GameViewFixture } from '../support/laravel';
 
 let fixture: GameViewFixture;
@@ -41,6 +41,7 @@ for (const viewport of [
         await page.getByRole('button', { name: /My Lists/ }).click();
         await page.getByRole('link', { name: listName, exact: true }).click();
         await expect(page.getByRole('heading', { name: listName, exact: true })).toBeVisible();
+        await expect(page.locator('html[data-hydrated]')).toBeAttached();
         await page.getByRole('button', { name: 'Edit', exact: true }).filter({ visible: true }).click();
         await page.getByLabel('Private Notes', { exact: true }).fill('Owner private regression note');
         await page.route('**/list-entries/*', (route) => route.fulfill({ status: 422, json: { message: 'Entry could not be saved' } }), { times: 1 });

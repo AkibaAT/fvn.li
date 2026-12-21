@@ -206,9 +206,9 @@
         </div>
 
         <div class="mb-6">
-            <h4 class="mb-3 font-medium text-gray-900 dark:text-white">
+            <h3 class="mb-3 font-medium text-gray-900 dark:text-white">
                 Conversation ({bugReportComments.length})
-            </h4>
+            </h3>
 
             {#if bugReportComments.length === 0}
                 <p class="text-sm text-gray-500 dark:text-gray-400">No comments yet. Add additional information below.</p>

@@ -40,6 +40,8 @@ createInertiaApp({
         } else {
             mount(App, { target: el, props });
         }
+
+        document.documentElement.dataset.hydrated = 'true';
     },
     progress: {
         color: '#3B82F6',

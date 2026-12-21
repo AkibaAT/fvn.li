@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@e2e/test';
 import { createGameViewFixture, type GameViewFixture } from '../support/laravel';
 
 /**

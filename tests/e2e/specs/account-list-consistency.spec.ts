@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@e2e/test';
 import type { GameViewFixture } from '../support/laravel';
 import { execFileSync } from 'node:child_process';
 let fixture: GameViewFixture & { discordServerId: number; listIds: number[]; gameId: number; extraGameId: number; extraGameName: string };

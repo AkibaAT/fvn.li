@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '@e2e/test';
 import { createGameViewFixture, type GameViewFixture } from '../support/laravel';
 
 let fixture: GameViewFixture;
@@ -47,6 +47,7 @@ for (const settings of [
             await page.getByRole('button', { name: /My Lists/ }).click();
             await page.getByRole('link', { name: listName, exact: true }).click();
             await expect(page.getByRole('heading', { name: listName, exact: true })).toBeVisible();
+            await expect(page.locator('html[data-hydrated]')).toBeAttached();
             await page.getByRole('button', { name: 'Edit', exact: true }).filter({ visible: true }).click();
             await page.getByLabel('Started At', { exact: true }).fill('2026-05-03');
             await page.getByLabel('Completed At', { exact: true }).fill('2026-05-04');

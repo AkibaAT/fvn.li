@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '@e2e/test';
 import { createGameViewFixture } from '../support/laravel';
 
 test('developer preview and guest rendering follow the selected game view mode', async ({ baseURL, browser, page }) => {

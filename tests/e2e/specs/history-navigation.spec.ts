@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@e2e/test';
 import { execFileSync } from 'node:child_process';
 import type { GameViewFixture } from '../support/laravel';
 
@@ -204,6 +204,7 @@ test('dialogue filters restore through Back, Forward and refresh', async ({ page
     await expectSavedUrl(page);
     await page.getByRole('button', { name: 'Go to page 2', exact: true }).click();
     await expect(page.getByLabel('Select page number')).toHaveValue('2');
+    await expect(page).toHaveURL(/[?&]page=2(?:&|$)/);
     await page.goBack();
     await expect(page.getByLabel('Select page number')).toHaveValue('1');
     await page.goForward();

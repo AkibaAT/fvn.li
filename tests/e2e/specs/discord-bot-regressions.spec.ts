@@ -1,4 +1,4 @@
-import {test, expect} from '@playwright/test';
+import {test, expect} from '@e2e/test';
 import {execFileSync} from 'node:child_process';
 let fixture: any;
 test.beforeEach(async ({page, baseURL}) => {
