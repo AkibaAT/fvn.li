@@ -195,6 +195,7 @@ if [ -n "${DOCKER_IMAGE:-}" ] || [ -n "${DOCKER_IMAGE_SOCIAL_IMAGES:-}" ]; then
   artisan optimize
   artisan cache:forget app.icon-version
   artisan schedule-monitor:sync
+  artisan scout:sync-index-settings
   artisan meilisearch:embedders
 
   echo "Full restart completed successfully!"
@@ -218,6 +219,7 @@ else
     artisan cache:forget app.icon-version
     artisan schedule-monitor:sync
 
+    artisan scout:sync-index-settings
     artisan meilisearch:embedders
 
     # Reload FrankenPHP
@@ -249,6 +251,7 @@ else
     artisan optimize
     artisan cache:forget app.icon-version
     artisan schedule-monitor:sync
+    artisan scout:sync-index-settings
     artisan meilisearch:embedders
 
     echo "Container started successfully!"
