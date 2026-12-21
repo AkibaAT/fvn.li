@@ -186,14 +186,6 @@ Route::get('auth/{provider}/redirect', [SocialAuthController::class, 'redirectTo
     ->middleware('throttle:30,1')
     ->name('auth.redirect');
 
-// Special routes for itch.io
-Route::get('auth/itchio/callback', [SocialAuthController::class, 'showItchioCallback'])
-    ->name('auth.itchio.callback');
-
-Route::get('auth/itchio/process', [SocialAuthController::class, 'processItchioCallback'])
-    ->middleware('throttle:30,1')
-    ->name('auth.itchio.process');
-
 Route::get('auth/{provider}/callback', [SocialAuthController::class, 'handleProviderCallback'])
     ->whereIn('provider', ['discord', 'google', 'steam', 'telegram', 'itchio'])
     ->middleware('throttle:30,1')

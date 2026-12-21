@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use Exception;
+use GuzzleHttp\RequestOptions;
+use Illuminate\Support\Arr;
 use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User;
 use SocialiteProviders\Manager\Config;
@@ -15,21 +17,16 @@ class ItchIoProvider extends AbstractProvider
 
     protected $scopes = ['profile:me', 'profile:games'];
 
+    protected $scopeSeparator = ' ';
+
+    protected $usesPKCE = true;
+
     public static function additionalConfigKeys(): array
     {
         return [
             'client_id',
             'client_secret',
             'redirect',
-        ];
-    }
-
-    public function getAccessTokenResponse($code): array
-    {
-        // For implicit flow, the code is actually the access token
-        return [
-            'access_token' => $code,
-            'token_type' => 'Bearer',
         ];
     }
 
@@ -47,16 +44,22 @@ class ItchIoProvider extends AbstractProvider
 
     protected function getTokenUrl(): string
     {
-        return 'https://itch.io/api/v1/oauth/token';
+        return 'https://api.itch.io/oauth/token';
     }
 
     protected function getUserByToken($token): array
     {
-        $response = $this->getHttpClient()->get('https://itch.io/api/1/' . $token . '/me');
+        $response = $this->getHttpClient()->get('https://api.itch.io/profile', [
+            RequestOptions::HEADERS => ['Authorization' => 'Bearer ' . $token],
+        ]);
         $data = json_decode((string) $response->getBody(), true);
 
         if (isset($data['errors'])) {
             throw new Exception('itch.io API error: ' . implode(', ', $data['errors']));
+        }
+
+        if (! isset($data['user']['id'])) {
+            throw new Exception('itch.io returned an invalid profile response.');
         }
 
         return $data['user'];
@@ -75,22 +78,6 @@ class ItchIoProvider extends AbstractProvider
 
     protected function getTokenFields($code): array
     {
-        return [
-            'client_id' => $this->clientId,
-            'client_secret' => $this->clientSecret,
-            'code' => $code,
-            'redirect_uri' => route('auth.itchio.callback'),
-            'grant_type' => 'authorization_code',
-        ];
-    }
-
-    protected function getCodeFields($state = null): array
-    {
-        $fields = parent::getCodeFields($state);
-        $fields['response_type'] = 'token';
-        $fields['redirect_uri'] = route('auth.itchio.callback');
-        $fields['scope'] = 'profile:me profile:games';
-
-        return $fields;
+        return Arr::except(parent::getTokenFields($code), 'client_secret');
     }
 }

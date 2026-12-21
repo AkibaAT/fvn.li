@@ -4,105 +4,100 @@ use App\Services\ItchIoProvider;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
-use Inertia\Testing\AssertableInertia as Assert;
-use SocialiteProviders\Manager\Config as SocialiteConfig;
-use Tests\Support\TestableItchIoProvider;
+use Laravel\Socialite\Two\InvalidStateException;
 
-function testableItchProvider(?MockHandler $mockHandler = null): TestableItchIoProvider
+function itchProvider(Session $session, array $query = [], array $responses = [], array &$history = []): ItchIoProvider
 {
-    $provider = new TestableItchIoProvider(
-        Request::create('/auth/itchio/redirect'),
-        'client-id',
-        'client-secret',
-        route('auth.itchio.callback')
-    );
+    $request = Request::create('/auth/itchio/callback', 'GET', $query);
+    $request->setLaravelSession($session);
+    $stack = HandlerStack::create(new MockHandler($responses));
+    $stack->push(Middleware::history($history));
 
-    if ($mockHandler) {
-        $provider->setHttpClient(new Client([
-            'handler' => HandlerStack::create($mockHandler),
-        ]));
-    }
-
-    return $provider;
+    return (new ItchIoProvider($request, 'client-id', 'client-secret', 'https://fvn.example/auth/itchio/callback'))
+        ->setHttpClient(new Client(['handler' => $stack]));
 }
 
-test('itch io callback page renders without metadata', function () {
-    $this->get(route('auth.itchio.callback'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('auth/itchio-callback')
-            ->missing('metaTags'));
-});
+function itchAuthorizationQuery(Session $session): array
+{
+    parse_str((string) parse_url(itchProvider($session)->redirect()->getTargetUrl(), PHP_URL_QUERY), $query);
 
-test('itch io provider exposes implicit oauth fields and maps api users', function () {
-    $provider = testableItchProvider();
+    return $query;
+}
 
-    expect(ItchIoProvider::additionalConfigKeys())->toBe(['client_id', 'client_secret', 'redirect'])
-        ->and($provider->getAccessTokenResponse('token-123'))->toBe([
-            'access_token' => 'token-123',
-            'token_type' => 'Bearer',
-        ])
-        ->and($provider->setConfig(new SocialiteConfig('config-client', 'config-secret', 'https://callback.example'))->exposedTokenUrl())
-        ->toBe('https://itch.io/api/v1/oauth/token');
+function itchJson(array $data): GuzzleResponse
+{
+    return new GuzzleResponse(200, [], json_encode($data, JSON_THROW_ON_ERROR));
+}
 
-    $authUrl = $provider->exposedAuthUrl('state-123');
-    expect($authUrl)->toContain('https://itch.io/user/oauth')
-        ->and($authUrl)->toContain('client_id=client-id')
-        ->and($authUrl)->toContain('state=state-123');
+test('itch io login exchanges a code bound to the client and PKCE verifier', function () {
+    $session = app('session.store');
+    $authorization = itchAuthorizationQuery($session);
 
-    expect($provider->exposedTokenFields('code-123'))->toMatchArray([
+    expect($authorization)->toMatchArray([
         'client_id' => 'client-id',
-        'client_secret' => 'client-secret',
-        'code' => 'code-123',
-        'redirect_uri' => route('auth.itchio.callback'),
-        'grant_type' => 'authorization_code',
-    ]);
-
-    expect($provider->exposedCodeFields('state-456'))->toMatchArray([
-        'client_id' => 'client-id',
-        'redirect_uri' => route('auth.itchio.callback'),
-        'response_type' => 'token',
+        'redirect_uri' => 'https://fvn.example/auth/itchio/callback',
+        'response_type' => 'code',
         'scope' => 'profile:me profile:games',
-        'state' => 'state-456',
+        'code_challenge_method' => 'S256',
     ]);
 
-    $user = $provider->exposedMapUser([
-        'id' => 123,
-        'username' => 'itch-dev',
-        'display_name' => 'Itch Dev',
-        'cover_url' => 'https://img.example/avatar.png',
-    ]);
+    $history = [];
+    $user = itchProvider($session, ['code' => 'code-123', 'state' => $authorization['state']], [
+        itchJson(['access_token' => 'access-token', 'token_type' => 'bearer', 'scope' => 'profile:me profile:games']),
+        itchJson(['user' => [
+            'id' => 123,
+            'username' => 'itch-dev',
+            'display_name' => 'Itch Dev',
+            'cover_url' => 'https://img.example/avatar.png',
+        ]]),
+    ], $history)->user();
 
-    expect($user->getId())->toBe(123)
+    [$exchange, $profile] = array_column($history, 'request');
+    parse_str((string) $exchange->getBody(), $fields);
+    $challenge = rtrim(strtr(base64_encode(hash('sha256', $fields['code_verifier'], true)), '+/', '-_'), '=');
+
+    expect($exchange->getMethod())->toBe('POST')
+        ->and((string) $exchange->getUri())->toBe('https://api.itch.io/oauth/token')
+        ->and($challenge)->toBe($authorization['code_challenge'])
+        ->and(collect($fields)->except('code_verifier')->all())->toEqual([
+            'grant_type' => 'authorization_code',
+            'client_id' => 'client-id',
+            'code' => 'code-123',
+            'redirect_uri' => 'https://fvn.example/auth/itchio/callback',
+        ])
+        ->and((string) $profile->getUri())->toBe('https://api.itch.io/profile')
+        ->and($profile->getHeaderLine('Authorization'))->toBe('Bearer access-token')
+        ->and($user->token)->toBe('access-token')
+        ->and($user->getId())->toBe(123)
         ->and($user->getNickname())->toBe('itch-dev')
         ->and($user->getName())->toBe('Itch Dev')
         ->and($user->getEmail())->toBeNull()
         ->and($user->getAvatar())->toBe('https://img.example/avatar.png');
 });
 
-test('itch io provider fetches users by token and raises api errors', function () {
-    $successProvider = testableItchProvider(new MockHandler([
-        new GuzzleResponse(200, [], json_encode([
-            'user' => [
-                'id' => 456,
-                'username' => 'api-dev',
-            ],
-        ], JSON_THROW_ON_ERROR)),
-    ]));
+test('itch io login rejects a mismatched state before contacting itch io', function () {
+    $session = app('session.store');
+    itchAuthorizationQuery($session);
+    $history = [];
 
-    expect($successProvider->exposedUserByToken('access-token'))->toMatchArray([
-        'id' => 456,
-        'username' => 'api-dev',
-    ]);
-
-    $errorProvider = testableItchProvider(new MockHandler([
-        new GuzzleResponse(200, [], json_encode([
-            'errors' => ['bad token', 'expired'],
-        ], JSON_THROW_ON_ERROR)),
-    ]));
-
-    expect(fn () => $errorProvider->exposedUserByToken('bad-token'))
-        ->toThrow(Exception::class, 'itch.io API error: bad token, expired');
+    expect(fn () => itchProvider($session, ['code' => 'code-123', 'state' => 'attacker-state'], [], $history)->user())
+        ->toThrow(InvalidStateException::class)
+        ->and($history)->toBeEmpty();
 });
+
+test('itch io login rejects unusable profile responses', function (array $profile, string $message) {
+    $session = app('session.store');
+    $state = itchAuthorizationQuery($session)['state'];
+
+    expect(fn () => itchProvider($session, ['code' => 'code-123', 'state' => $state], [
+        itchJson(['access_token' => 'access-token']),
+        itchJson($profile),
+    ])->user())->toThrow(Exception::class, $message);
+})->with([
+    'api errors' => [['errors' => ['bad token', 'expired']], 'itch.io API error: bad token, expired'],
+    'missing user' => [[], 'itch.io returned an invalid profile response.'],
+]);

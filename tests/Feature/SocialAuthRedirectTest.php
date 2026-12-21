@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\SocialAuthController;
+use App\Jobs\SyncItchioGameOwnership;
 use App\Models\SocialAccount;
 use App\Models\User;
 use Illuminate\Auth\Events\Login;
@@ -8,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -148,19 +150,12 @@ test('itchio redirect ignores http intended urls even for the app host', functio
     $response->assertSessionMissing('url.intended', $unsafeIntendedUrl);
 });
 
-test('itchio process rejects access tokens without matching oauth state', function () {
+test('itchio callback rejects codes without matching oauth state', function () {
     $victim = User::factory()->create();
-
-    Socialite::shouldReceive('driver')->never();
 
     $this->actingAs($victim)
         ->withSession(['state' => 'expected-state'])
-        ->get(route('auth.itchio.process', [
-            'hash' => http_build_query([
-                'access_token' => 'attacker-token',
-                'state' => 'attacker-state',
-            ]),
-        ]))
+        ->get(route('auth.callback', ['provider' => 'itchio', 'code' => 'attacker-code', 'state' => 'attacker-state']))
         ->assertRedirect(route('games.index'))
         ->assertSessionHas('error', 'Failed to authenticate with itchio');
 
@@ -168,118 +163,37 @@ test('itchio process rejects access tokens without matching oauth state', functi
         ->and(SocialAccount::where('user_id', $victim->id)->where('provider_name', 'itchio')->exists())->toBeFalse();
 });
 
-test('itchio process accepts access tokens with matching oauth state', function () {
-    Socialite::shouldReceive('driver')
-        ->once()
-        ->with('itchio')
-        ->andReturn(new class
-        {
-            public function userFromToken(string $token): SocialiteUser
-            {
-                expect($token)->toBe('valid-token');
+test('itchio callback signs in the authenticated itch.io user', function () {
+    Socialite::shouldReceive('driver->user')->once()->andReturn(fakeSocialiteUser(
+        id: 'itchio-1',
+        name: 'Itch User',
+        email: null,
+        nickname: 'itch-user',
+        raw: ['username' => 'itch-user'],
+    ));
+    Queue::fake([SyncItchioGameOwnership::class]);
 
-                return fakeSocialiteUser(
-                    id: 'itchio-1',
-                    name: 'Itch User',
-                    email: null,
-                    nickname: 'itch-user',
-                    raw: ['username' => 'itch-user'],
-                );
-            }
-        });
-
-    $this->withSession(['state' => 'expected-state'])
-        ->get(route('auth.itchio.process', [
-            'hash' => http_build_query([
-                'access_token' => 'valid-token',
-                'state' => 'expected-state',
-            ]),
-        ]))
+    $this->get('/auth/itchio/callback?code=valid-code&state=expected-state')
         ->assertRedirect(route('games.index'));
 
-    expect(Auth::check())->toBeTrue()
-        ->and(SocialAccount::where('provider_name', 'itchio')->where('provider_id', 'itchio-1')->exists())->toBeTrue();
-});
-
-test('itchio oauth logs omit access tokens and raw provider data', function () {
-    Log::spy();
-
-    Socialite::shouldReceive('driver')
-        ->once()
-        ->with('itchio')
-        ->andReturn(new class
-        {
-            public function userFromToken(string $token): SocialiteUser
-            {
-                expect($token)->toBe('super-secret-access-token');
-
-                $user = fakeSocialiteUser(
-                    id: 'itchio-safe-log',
-                    name: 'Itch User',
-                    email: 'itch@example.com',
-                    nickname: 'itch-user',
-                    raw: [
-                        'access_token' => 'raw-secret-token',
-                        'email' => 'itch@example.com',
-                    ],
-                );
-                $user->token = null;
-
-                return $user;
-            }
-        });
-
-    $this->withSession(['state' => 'expected-state'])
-        ->get(route('auth.itchio.process', [
-            'hash' => http_build_query([
-                'access_token' => 'super-secret-access-token',
-                'state' => 'expected-state',
-            ]),
-        ]))
-        ->assertRedirect(route('games.index'));
-
-    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context = []) {
-        return $message === 'Received itch.io OAuth callback'
-            && ($context['has_access_token'] ?? false) === true
-            && ! array_key_exists('token', $context);
-    });
-
-    Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context = []) {
-        $encodedContext = json_encode($context);
-
-        return $message === 'Received itch.io user profile'
-            && ! array_key_exists('raw', $context)
-            && ! array_key_exists('email', $context)
-            && ! str_contains((string) $encodedContext, 'super-secret-access-token')
-            && ! str_contains((string) $encodedContext, 'raw-secret-token');
-    });
+    $account = SocialAccount::where('provider_name', 'itchio')->where('provider_id', 'itchio-1')->sole();
+    expect(Auth::id())->toBe($account->user_id);
+    Queue::assertPushed(SyncItchioGameOwnership::class, fn ($job) => $job->account->is($account));
 });
 
 test('callback error logs omit raw request payloads and oauth secrets', function () {
     Log::spy();
-    Socialite::shouldReceive('driver')->never();
 
     $this->withSession(['state' => 'expected-state'])
-        ->get(route('auth.itchio.process', [
-            'hash' => http_build_query([
-                'access_token' => 'attacker-token',
-                'state' => 'attacker-state',
-            ]),
-        ]))
+        ->get(route('auth.callback', ['provider' => 'itchio', 'code' => 'secret-code', 'state' => 'attacker-state']))
         ->assertRedirect(route('games.index'))
         ->assertSessionHas('error', 'Failed to authenticate with itchio');
 
-    Log::shouldHaveReceived('error')->withArgs(function (string $message, array $context = []) {
-        $encodedContext = json_encode($context);
-
-        return str_starts_with($message, 'Social auth error with itchio:')
-            && ! array_key_exists('exception', $context)
-            && ! array_key_exists('request_data', $context)
-            && ($context['request_keys'] ?? []) === ['hash']
-            && ($context['has_oauth_hash'] ?? false) === true
-            && ! str_contains($message, 'attacker-token')
-            && ! str_contains((string) $encodedContext, 'attacker-token');
-    });
+    Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context = []) => str_starts_with($message, 'Social auth error with itchio:')
+        && ! array_key_exists('exception', $context)
+        && ! array_key_exists('request_data', $context)
+        && ($context['request_keys'] ?? []) === ['code', 'state']);
+    Log::shouldNotHaveReceived('error', fn (string $message, array $context = []) => str_contains($message . json_encode($context), 'secret-code'));
 });
 
 test('provider callback creates a new user and social account', function () {

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SyncItchioGameOwnership;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\AccountMergeService;
-use App\Services\ItchioGameOwnershipSyncService;
 use App\Support\SafeRedirectUrl;
 use App\Support\Seo\MetaTags;
 use Exception;
@@ -33,16 +33,6 @@ class SocialAuthController extends Controller
         return Inertia::render('auth/telegram-login', [
             'metaTags' => new MetaTags(title: 'Login with Telegram')->toArray(),
         ]);
-    }
-
-    public function showItchioCallback(): Response
-    {
-        return Inertia::render('auth/itchio-callback');
-    }
-
-    public function processItchioCallback()
-    {
-        return $this->handleProviderCallback('itchio');
     }
 
     /**
@@ -81,10 +71,6 @@ class SocialAuthController extends Controller
             'google' => Socialite::driver($provider)
                 ->setScopes(['openid', 'email', 'profile'])
                 ->redirect(),
-            // For itch.io, we need to handle the implicit flow
-            'itchio' => Socialite::driver($provider)
-                ->setScopes(['profile:me'])
-                ->redirect(),
             default => Socialite::driver($provider)->redirect(),
         };
     }
@@ -100,48 +86,7 @@ class SocialAuthController extends Controller
                     throw new Exception('No authenticated Telegram user received');
                 }
             } else {
-                // For itch.io, we need to handle the implicit flow response
-                if ($provider === 'itchio') {
-                    $hash = request('hash');
-                    if (! $hash) {
-                        throw new Exception('No hash fragment received from itch.io');
-                    }
-
-                    parse_str($hash, $hashParams);
-                    $accessToken = $hashParams['access_token'] ?? null;
-                    $returnedState = $hashParams['state'] ?? null;
-                    $expectedState = session()->pull('state');
-
-                    if (! $accessToken) {
-                        throw new Exception('No access token found in hash fragment');
-                    }
-
-                    if (
-                        ! is_string($returnedState)
-                        || ! is_string($expectedState)
-                        || ! hash_equals($expectedState, $returnedState)
-                    ) {
-                        throw new Exception('Invalid OAuth state for itch.io callback');
-                    }
-
-                    Log::info('Received itch.io OAuth callback', [
-                        'provider' => $provider,
-                        'has_access_token' => true,
-                    ]);
-
-                    $socialiteUser = Socialite::driver($provider)->userFromToken($accessToken);
-
-                    Log::info('Received itch.io user profile', [
-                        'provider' => $provider,
-                        'has_provider_id' => $socialiteUser->getId() !== null,
-                        'has_name' => $socialiteUser->getName() !== null,
-                        'has_nickname' => $socialiteUser->getNickname() !== null,
-                        'has_email' => $socialiteUser->getEmail() !== null,
-                        'has_avatar' => $socialiteUser->getAvatar() !== null,
-                    ]);
-                } else {
-                    $socialiteUser = Socialite::driver($provider)->user();
-                }
+                $socialiteUser = Socialite::driver($provider)->user();
             }
 
             if (session()->has('merging_user_id')) {
@@ -216,7 +161,6 @@ class SocialAuthController extends Controller
                 'exception_class' => $e::class,
                 'exception_code' => $e->getCode(),
                 'request_keys' => $this->requestInputKeys(),
-                'has_oauth_hash' => request()->has('hash'),
             ]);
 
             // Flash error message to session
@@ -283,19 +227,9 @@ class SocialAuthController extends Controller
             'avatar' => $socialiteUser->getAvatar() ?? $user->avatar,
         ]);
 
-        // For itch.io, fetch the user's games using the profile:games scope
-        $itchioGameIds = null;
-        if ($provider === 'itchio' && isset($socialiteUser->token)) {
-            $itchioGameIds = $this->fetchItchioGames($socialiteUser->token);
-        }
-
         $accountData = array_merge($tokenData, [
             'provider_data' => $providerData,
         ]);
-
-        if ($itchioGameIds !== null) {
-            $accountData['itchio_game_ids'] = $itchioGameIds;
-        }
 
         if ($provider === 'discord' && isset($socialiteUser->token)) {
             $guilds = $this->fetchDiscordGuilds($socialiteUser->token);
@@ -304,13 +238,17 @@ class SocialAuthController extends Controller
             }
         }
 
-        $user->socialAccounts()->updateOrCreate(
+        $account = $user->socialAccounts()->updateOrCreate(
             [
                 'provider_name' => $provider,
                 'provider_id' => $socialiteUser->getId(),
             ],
             $accountData
         );
+
+        if ($provider === 'itchio' && $account->token) {
+            SyncItchioGameOwnership::dispatch($account);
+        }
 
         if ($provider === 'discord') {
             $user->notificationPreferences()->firstOrCreate([], [
@@ -412,39 +350,11 @@ class SocialAuthController extends Controller
         return $user;
     }
 
-    /**
-     * Fetch the user's games from itch.io using the profile:games scope
-     *
-     * @param  string  $accessToken  The itch.io access token
-     * @return list<int>|null Game IDs the user has edit permissions for, or null when the sync fails
-     */
-    private function fetchItchioGames(string $accessToken): ?array
-    {
-        try {
-            $gameIds = app(ItchioGameOwnershipSyncService::class)->fetchGameIds($accessToken);
-
-            Log::info('Fetched itch.io games for user', [
-                'game_count' => count($gameIds),
-            ]);
-
-            return $gameIds;
-        } catch (Exception $e) {
-            Log::error('Failed to fetch itch.io games', [
-                'exception_class' => $e::class,
-                'exception_code' => $e->getCode(),
-                'error' => $this->redactSensitiveText($e->getMessage()),
-            ]);
-
-            return null;
-        }
-    }
-
     private function redactSensitiveText(string $value): string
     {
         $patterns = [
             '/(access_token|refresh_token|id_token|token|code|state)=([^&\s]+)/i' => '$1=[redacted]',
             '/(Bearer\s+)[A-Za-z0-9._~+\/=-]+/i' => '$1[redacted]',
-            '#(/api/1/)[^/\s]+(/my-games)#' => '$1[redacted]$2',
         ];
 
         return (string) preg_replace(array_keys($patterns), array_values($patterns), $value);

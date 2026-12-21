@@ -573,13 +573,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Laravel\\Socialite\\Contracts\\Provider\:\:setScopes\(\)\.$#'
 			identifier: method.notFound
-			count: 3
-			path: app/Http/Controllers/SocialAuthController.php
-
-		-
-			message: '#^Call to an undefined method Laravel\\Socialite\\Contracts\\Provider\:\:userFromToken\(\)\.$#'
-			identifier: method.notFound
-			count: 1
+			count: 2
 			path: app/Http/Controllers/SocialAuthController.php
 
 		-
