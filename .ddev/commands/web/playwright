@@ -4,4 +4,4 @@ set -eu
 
 export PW_TEST_CONNECT_WS_ENDPOINT="${PW_TEST_CONNECT_WS_ENDPOINT:-ws://playwright:3000/}"
 
-exec bunx playwright "$@"
+exec /var/www/html/node_modules/.bin/playwright "$@"
