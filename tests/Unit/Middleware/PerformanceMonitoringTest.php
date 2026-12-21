@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Middleware\PerformanceMonitoring;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
     config(['performance.log_queries' => true]);
@@ -55,4 +56,15 @@ it('cleans up query logging when downstream handling throws', function () {
     }))->toThrow(RuntimeException::class, 'downstream failure');
 
     expect(DB::getQueryLog())->toBe([]);
+});
+
+it('logs slow requests without their query string', function () {
+    config(['performance.slow_request_threshold' => -1]);
+    Log::spy();
+
+    (new PerformanceMonitoring)->handle(Request::create('/auth/itchio/callback?code=secret-code'), fn () => response('OK'));
+
+    Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context = []) => $message === 'Slow request detected'
+        && $context['path'] === 'auth/itchio/callback'
+        && ! str_contains((string) json_encode($context), 'secret-code'));
 });

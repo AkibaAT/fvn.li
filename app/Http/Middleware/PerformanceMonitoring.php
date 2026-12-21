@@ -114,7 +114,7 @@ class PerformanceMonitoring
                 'memory_used_mb' => round($memoryUsed / 1024 / 1024, 2),
                 'query_count' => $queryCount,
                 'method' => $request->method(),
-                'url' => $request->fullUrl(),
+                'path' => $request->path(),
                 'route' => $request->route()?->getName(),
                 'status_code' => $response->getStatusCode(),
                 'user_id' => $request->user()?->id,

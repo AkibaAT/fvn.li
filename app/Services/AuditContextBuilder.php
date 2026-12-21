@@ -25,7 +25,7 @@ class AuditContextBuilder
                 $context['user_agent'] = request()->userAgent();
             }
             if ($includeContext['url'] ?? false) {
-                $context['url'] = request()->fullUrl();
+                $context['url'] = request()->url();
             }
             if ($includeContext['method'] ?? false) {
                 $context['method'] = request()->method();
