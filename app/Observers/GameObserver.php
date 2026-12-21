@@ -95,11 +95,11 @@ class GameObserver
             if ($game->shouldBeSearchable()) {
                 // Game is now visible - add to search index
                 Log::debug('Adding game to search index', ['game_id' => $game->id]);
-                SyncGameSearchIndex::dispatch($game->id, remove: false)->afterCommit();
+                SyncGameSearchIndex::dispatch($game->id, remove: false, context: 'visibility')->afterCommit();
             } elseif (! $isVisible) {
                 // Game is now hidden - remove from search index
                 Log::debug('Removing game from search index', ['game_id' => $game->id]);
-                SyncGameSearchIndex::dispatch($game->id, remove: true)->afterCommit();
+                SyncGameSearchIndex::dispatch($game->id, remove: true, context: 'visibility')->afterCommit();
             }
 
             if ($isVisible && ! $wasVisible) {
@@ -119,9 +119,9 @@ class GameObserver
 
         if ($game->wasChanged('content_type') && ! $game->wasChanged('is_visible')) {
             if ($game->shouldBeSearchable()) {
-                SyncGameSearchIndex::dispatch($game->id, remove: false)->afterCommit();
+                SyncGameSearchIndex::dispatch($game->id, remove: false, context: 'visibility')->afterCommit();
             } else {
-                SyncGameSearchIndex::dispatch($game->id, remove: true)->afterCommit();
+                SyncGameSearchIndex::dispatch($game->id, remove: true, context: 'visibility')->afterCommit();
             }
 
             HomePageCacheService::clearAll();

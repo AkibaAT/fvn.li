@@ -8,6 +8,61 @@ use App\Models\ClickStat;
 
 trait HasGameSearch
 {
+    /**
+     * Columns on the games table that affect the Meilisearch document or its eligibility.
+     *
+     * @var list<string>
+     */
+    private const SEARCH_INDEXED_ATTRIBUTES = [
+        'name',
+        'slug',
+        'authors',
+        'description',
+        'full_description',
+        'custom_description',
+        'custom_tags',
+        'status',
+        'is_visible',
+        'content_type',
+        'delisted_at',
+        'is_stats_extraction_disabled',
+        'is_nsfw',
+        'is_paid',
+        'has_demo',
+        'min_price',
+        'currency',
+        'is_on_sale',
+        'sale_discount_percent',
+        'game_engine',
+        'source_language_id',
+        'platform',
+        'itch_id',
+        'steam_app_id',
+        'url',
+        'rating_score',
+        'rating_count',
+        'trending_score',
+        'created_at',
+        'initially_published_at',
+        'first_visible_at',
+        'has_custom_page',
+        'custom_page_updated_at',
+    ];
+
+    private ?bool $searchableBeforeSave = null;
+
+    private bool $savedFromCreate = false;
+
+    public static function bootHasGameSearch(): void
+    {
+        static::saving(function (self $game): void {
+            $game->savedFromCreate = ! $game->exists;
+            $game->searchableBeforeSave = $game->exists
+                ? $game->evaluateOriginalSearchability()
+                : false;
+        });
+    }
+
     public function getTrendingScore(): int
     {
         return (int) ClickStat::trendingScores([$this->id])->get($this->id, 0);
@@ -128,6 +183,42 @@ trait HasGameSearch
     {
         // Only index visible public visual novels with names
         return $this->is_visible && $this->isPublicContent() && ! empty(trim($this->name));
+    }
+
+    public function wasSearchableBeforeUpdate(): bool
+    {
+        return $this->searchableBeforeSave ?? $this->evaluateOriginalSearchability();
+    }
+
+    public function wasSearchableBeforeDelete(): bool
+    {
+        return $this->shouldBeSearchable();
+    }
+
+    public function searchIndexShouldBeUpdated(): bool
+    {
+        if ($this->savedFromCreate) {
+            return $this->shouldBeSearchable();
+        }
+
+        if ($this->shouldBeSearchable() !== $this->wasSearchableBeforeUpdate()) {
+            return true;
+        }
+
+        if (! $this->shouldBeSearchable()) {
+            return false;
+        }
+
+        return $this->wasChanged(self::SEARCH_INDEXED_ATTRIBUTES);
+    }
+
+    private function evaluateOriginalSearchability(): bool
+    {
+        $wasVisible = (bool) $this->getOriginal('is_visible');
+        $wasPublic = ($this->getOriginal('content_type') ?? 'visual_novel') === 'visual_novel';
+        $hadName = ! empty(trim((string) ($this->getOriginal('name') ?? '')));
+
+        return $wasVisible && $wasPublic && $hadName;
     }
 
     /**

@@ -8,7 +8,6 @@ use App\Models\Game;
 use App\Models\GameDialogueText;
 use App\Models\Tag;
 use Exception;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Meilisearch\Client;
 
@@ -37,9 +36,7 @@ class SearchIndexService
                 });
 
             // Reindex dialogue texts (per-game deduplication)
-            $gameIds = DB::table('dialogue_lines')
-                ->distinct()
-                ->pluck('game_id');
+            $gameIds = GameDialogueText::indexableGameIds();
 
             GameDialogueText::deleteAllSearchDocuments();
 
@@ -107,9 +104,7 @@ class SearchIndexService
         $stats = ['count' => 0, 'errors' => []];
 
         try {
-            $gameIds = DB::table('dialogue_lines')
-                ->distinct()
-                ->pluck('game_id');
+            $gameIds = GameDialogueText::indexableGameIds();
 
             GameDialogueText::deleteAllSearchDocuments();
 

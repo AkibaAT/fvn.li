@@ -47,6 +47,9 @@ class Game extends Model
         HasGameSearch::toSearchableArray insteadof Searchable;
         HasGameSearch::searchableAs insteadof Searchable;
         HasGameSearch::shouldBeSearchable insteadof Searchable;
+        HasGameSearch::wasSearchableBeforeUpdate insteadof Searchable;
+        HasGameSearch::wasSearchableBeforeDelete insteadof Searchable;
+        HasGameSearch::searchIndexShouldBeUpdated insteadof Searchable;
     }
     use HasGameTags;
 

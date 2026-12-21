@@ -181,21 +181,25 @@ return [
         'index-settings' => [
             'game_dialogue_texts' => [
                 'filterableAttributes' => [
-                    'game_id',
-                    'text_id',
-                    'language',
-                    'version_ids',
-                    'current_version_id',
-                    'first_seen_version_id',
-                    'character_ids',
+                    [
+                        'attributePatterns' => [
+                            'game_id',
+                            'language',
+                            'version_ids',
+                            'character_ids',
+                        ],
+                        'features' => [
+                            'facetSearch' => false,
+                            'filter' => [
+                                'equality' => true,
+                                'comparison' => false,
+                            ],
+                        ],
+                    ],
                 ],
-                'sortableAttributes' => [
-                    'game_name',
-                ],
+                'sortableAttributes' => [],
                 'searchableAttributes' => [
                     'text_content',
-                    'character_names',
-                    'game_name',
                 ],
                 'displayedAttributes' => [
                     'id',
@@ -203,17 +207,11 @@ return [
                     'game_id',
                     'text_content',
                     'language',
-                    'game_name',
-                    'current_version_id',
-                    'current_version',
-                    'current_version_published_at',
                     'version_ids',
                     'character_ids',
-                    'character_names',
                     'first_seen_version_id',
-                    'first_seen_version',
-                    'first_seen_published_at',
                 ],
+                'facetSearch' => false,
                 'typoTolerance' => [
                     'enabled' => true,
                     'minWordSizeForTypos' => [

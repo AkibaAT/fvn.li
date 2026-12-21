@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Models\Game;
+use App\Models\GameDialogueText;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class SyncGameSearchIndex implements ShouldBeUnique, ShouldQueue
@@ -46,6 +48,9 @@ class SyncGameSearchIndex implements ShouldBeUnique, ShouldQueue
             }
 
             $game->unsearchable();
+            if (config('scout.driver') === 'meilisearch') {
+                GameDialogueText::deleteSearchDocumentsForGame($this->gameId);
+            }
             Log::info('Removed game from search index', [
                 'game_id' => $this->gameId,
                 'game_name' => $game->name,
@@ -61,6 +66,13 @@ class SyncGameSearchIndex implements ShouldBeUnique, ShouldQueue
         }
 
         $game->searchable();
+        if (
+            $this->context === 'visibility'
+            && config('scout.driver') === 'meilisearch'
+            && DB::table('dialogue_lines')->where('game_id', $this->gameId)->exists()
+        ) {
+            GameDialogueText::syncSearchDocumentsForGame($this->gameId);
+        }
         Log::info($this->context === 'created'
             ? 'Added newly created visible game to search index'
             : 'Added game to search index', [

@@ -59,6 +59,12 @@ Schedule::command('games:cleanup-downloads', ['--all'])
     ->at('02:00')
     ->withoutOverlapping(120)
     ->runInBackground();
+Schedule::command('meilisearch:maintain')
+    ->weekly()
+    ->sundays()
+    ->at('04:30')
+    ->withoutOverlapping(120)
+    ->runInBackground();
 Schedule::command('model:prune', ['--model' => MonitoredScheduledTaskLogItem::class])->daily();
 Schedule::command('model:prune')->dailyAt('02:30');
 Schedule::command('queue:prune-failed', ['--hours' => 168])->dailyAt('02:45');

@@ -100,13 +100,17 @@ it('reindexes dialogue texts for games with dialogue rows', function () {
         'text_content' => 'Index this line.',
         'text_hash' => md5('Index this line.'),
     ]);
+    $japaneseText = UniqueDialogueText::factory()->create([
+        'text_content' => 'この行をインデックス。',
+        'text_hash' => md5('この行をインデックス。'),
+    ]);
 
     DialogueLine::factory()->forVersion($version)->for($character)->create([
         'text_id' => $text->id,
         'iso_code' => 'eng',
     ]);
     DialogueLine::factory()->forVersion($version)->for($character)->create([
-        'text_id' => $text->id,
+        'text_id' => $japaneseText->id,
         'iso_code' => 'jpn',
     ]);
 

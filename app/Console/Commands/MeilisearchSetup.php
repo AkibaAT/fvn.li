@@ -10,7 +10,6 @@ use App\Models\Tag;
 use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 use Meilisearch\Client;
 use Meilisearch\Contracts\TasksQuery;
 
@@ -344,9 +343,7 @@ class MeilisearchSetup extends Command
             $this->info('    Games imported');
 
             // Import dialogue texts (deduplicated per game)
-            $gameIds = DB::table('dialogue_lines')
-                ->distinct()
-                ->pluck('game_id');
+            $gameIds = GameDialogueText::indexableGameIds();
 
             $totalGames = $gameIds->count();
             $this->line("  - Importing dialogue texts from {$totalGames} games (per-game deduplication)...");

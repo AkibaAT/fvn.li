@@ -8,7 +8,6 @@ use App\Models\GameDialogueText;
 use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 
 class IndexGameDialogueTexts extends Command
 {
@@ -74,9 +73,7 @@ class IndexGameDialogueTexts extends Command
     {
         GameDialogueText::deleteAllSearchDocuments();
 
-        $gameIds = DB::table('dialogue_lines')
-            ->distinct()
-            ->pluck('game_id');
+        $gameIds = GameDialogueText::indexableGameIds();
 
         $totalGames = $gameIds->count();
         $this->info("Found {$totalGames} games with dialogue to index");

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Game;
 use App\Models\Rating;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
 
 class RatingCalculationService
@@ -13,18 +14,24 @@ class RatingCalculationService
     public function updateGameRating(Game $game): void
     {
         $ratingData = $this->calculateGameRating($game->id);
+        $newScore = $ratingData['average_rating'];
+        $newCount = $ratingData['total_count'];
+
+        if ($this->ratingsUnchanged($game, $newScore, $newCount)) {
+            return;
+        }
 
         $game->updateQuietly([
-            'rating_score' => $ratingData['average_rating'],
-            'rating_count' => $ratingData['total_count'],
+            'rating_score' => $newScore,
+            'rating_count' => $newCount,
         ]);
         $this->refreshGameSearchIndex($game);
 
         Log::info('Updated game rating', [
             'game_id' => $game->id,
             'game_name' => $game->name,
-            'rating_score' => $ratingData['average_rating'],
-            'rating_count' => $ratingData['total_count'],
+            'rating_score' => $newScore,
+            'rating_count' => $newCount,
         ]);
     }
 
@@ -55,26 +62,35 @@ class RatingCalculationService
         Game::where('is_visible', true)
             ->orderBy('id')
             ->chunk(100, function ($games) use (&$updatedCount, &$resetCount) {
+                $changedSearchableGames = [];
+
                 foreach ($games as $game) {
                     $ratingData = $this->calculateGameRating($game->id);
+                    $newScore = $ratingData['total_count'] > 0 ? $ratingData['average_rating'] : null;
+                    $newCount = $ratingData['total_count'];
 
-                    if ($ratingData['total_count'] > 0) {
-                        // Game has ratings - update with calculated values
-                        $game->updateQuietly([
-                            'rating_score' => $ratingData['average_rating'],
-                            'rating_count' => $ratingData['total_count'],
-                        ]);
-                        $this->refreshGameSearchIndex($game);
+                    if ($this->ratingsUnchanged($game, $newScore, $newCount)) {
+                        continue;
+                    }
+
+                    $game->updateQuietly([
+                        'rating_score' => $newScore,
+                        'rating_count' => $newCount,
+                    ]);
+
+                    if ($game->shouldBeSearchable()) {
+                        $changedSearchableGames[] = $game;
+                    }
+
+                    if ($newCount > 0) {
                         $updatedCount++;
                     } else {
-                        // Game has no ratings - reset to null/0
-                        $game->updateQuietly([
-                            'rating_score' => null,
-                            'rating_count' => 0,
-                        ]);
-                        $this->refreshGameSearchIndex($game);
                         $resetCount++;
                     }
+                }
+
+                if ($changedSearchableGames !== []) {
+                    $this->refreshGameSearchIndexes((new Game)->newCollection($changedSearchableGames));
                 }
             });
 
@@ -91,10 +107,26 @@ class RatingCalculationService
     {
         if ($game->shouldBeSearchable()) {
             $game->searchable();
-
-            return;
         }
+    }
 
-        $game->unsearchable();
+    /**
+     * @param  Collection<int, Game>  $games
+     */
+    protected function refreshGameSearchIndexes(Collection $games): void
+    {
+        $searchableGames = $games->filter(fn (Game $game): bool => $game->shouldBeSearchable());
+
+        if ($searchableGames->isNotEmpty()) {
+            $searchableGames->searchable();
+        }
+    }
+
+    private function ratingsUnchanged(Game $game, ?float $newScore, int $newCount): bool
+    {
+        $currentScore = $game->rating_score !== null ? round((float) $game->rating_score, 2) : null;
+        $currentCount = (int) ($game->rating_count ?? 0);
+
+        return $currentScore === $newScore && $currentCount === $newCount;
     }
 }

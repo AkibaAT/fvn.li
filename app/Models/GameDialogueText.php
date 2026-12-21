@@ -39,25 +39,42 @@ class GameDialogueText extends Model
      */
     public $incrementing = false;
 
+    /**
+     * @return Collection<int, int>
+     */
+    public static function indexableGameIds(): Collection
+    {
+        return DB::table('dialogue_lines as dl')
+            ->join('games as g', 'g.id', '=', 'dl.game_id')
+            ->where('g.is_visible', true)
+            ->whereRaw("COALESCE(g.content_type, 'visual_novel') = 'visual_novel'")
+            ->distinct()
+            ->pluck('dl.game_id')
+            ->map(static fn (mixed $gameId): int => (int) $gameId)
+            ->values();
+    }
+
     public static function makeAllSearchableUsing($query)
     {
-        $gameIds = DB::table('dialogue_lines')
-            ->distinct()
-            ->pluck('game_id');
-
-        return $gameIds->map(fn ($gameId) => static::getForGame((int) $gameId))->flatten();
+        return static::indexableGameIds()
+            ->map(fn (int $gameId) => static::getForGame($gameId))
+            ->flatten();
     }
 
     public static function getAllGameDialogueTexts(): Collection
     {
-        // Query to aggregate dialogue texts from each game's current dialogue version.
-        $results = DB::select('
+        // Query to aggregate dialogue texts from each visible public game's current dialogue version,
+        // excluding private-use/unavailable languages and untranslated source-language fallbacks.
+        $results = DB::select("
             WITH current_versions AS (
                 SELECT DISTINCT ON (gv.game_id)
                     gv.id,
                     gv.game_id
                 FROM game_versions gv
-                WHERE EXISTS (
+                INNER JOIN games g ON g.id = gv.game_id
+                WHERE g.is_visible = true
+                  AND COALESCE(g.content_type, 'visual_novel') = 'visual_novel'
+                  AND EXISTS (
                     SELECT 1
                     FROM dialogue_lines dl
                     WHERE dl.game_id = gv.game_id
@@ -72,42 +89,61 @@ class GameDialogueText extends Model
                     dl.game_id,
                     udt.text_content,
                     dl.iso_code as language,
-                    g.name as game_name,
+                    COALESCE(g.source_language_id, 'eng') as source_language,
                     gv.id as current_version_id,
-                    gv.version as current_version,
-                    gv.published_at as current_version_published_at,
                     ARRAY_AGG(DISTINCT dl.character_id ORDER BY dl.character_id) FILTER (WHERE dl.character_id IS NOT NULL) as character_ids
                 FROM unique_dialogue_texts udt
                 INNER JOIN dialogue_lines dl ON udt.id = dl.text_id
                 INNER JOIN current_versions cv ON cv.game_id = dl.game_id AND dl.version_ids @> ARRAY[cv.id::integer]
                 INNER JOIN game_versions gv ON gv.id = cv.id
                 INNER JOIN games g ON dl.game_id = g.id
-                GROUP BY udt.id, dl.game_id, udt.text_content, dl.iso_code, g.name, gv.id, gv.version, gv.published_at
+                WHERE dl.iso_code NOT LIKE 'q%'
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM version_supported_languages vsl
+                    WHERE vsl.game_version_id = gv.id
+                      AND vsl.iso_code = dl.iso_code
+                      AND vsl.is_available = false
+                  )
+                GROUP BY udt.id, dl.game_id, udt.text_content, dl.iso_code, g.source_language_id, gv.id
+            ),
+            deduped_texts AS (
+                SELECT ct.*
+                FROM current_texts ct
+                WHERE ct.language = ct.source_language
+                   OR NOT EXISTS (
+                    SELECT 1
+                    FROM current_texts src
+                    WHERE src.game_id = ct.game_id
+                      AND src.text_id = ct.text_id
+                      AND src.language = ct.source_language
+                  )
             ),
             first_seen AS (
                 SELECT DISTINCT ON (dl.game_id, dl.text_id, dl.iso_code)
                     dl.game_id,
                     dl.text_id,
                     dl.iso_code as language,
-                    gv.id as first_seen_version_id,
-                    gv.version as first_seen_version,
-                    gv.published_at as first_seen_published_at
+                    gv.id as first_seen_version_id
                 FROM dialogue_lines dl
                 CROSS JOIN LATERAL unnest(dl.version_ids) AS v_id
                 INNER JOIN game_versions gv ON gv.id = v_id
                 ORDER BY dl.game_id, dl.text_id, dl.iso_code, gv.published_at ASC NULLS LAST, gv.id ASC
             )
             SELECT
-                current_texts.*,
-                first_seen.first_seen_version_id,
-                first_seen.first_seen_version,
-                first_seen.first_seen_published_at
-            FROM current_texts
+                deduped_texts.text_id,
+                deduped_texts.game_id,
+                deduped_texts.text_content,
+                deduped_texts.language,
+                deduped_texts.current_version_id,
+                deduped_texts.character_ids,
+                first_seen.first_seen_version_id
+            FROM deduped_texts
             INNER JOIN first_seen
-                ON first_seen.game_id = current_texts.game_id
-                AND first_seen.text_id = current_texts.text_id
-                AND first_seen.language = current_texts.language
-        ');
+                ON first_seen.game_id = deduped_texts.game_id
+                AND first_seen.text_id = deduped_texts.text_id
+                AND first_seen.language = deduped_texts.language
+        ");
 
         return collect($results)->map(fn ($row) => static::fromIndexRow($row));
     }
@@ -122,11 +158,9 @@ class GameDialogueText extends Model
      */
     public static function cursorForGame(int $gameId): LazyCollection
     {
-        $characterNameMap = self::characterNameMapForGame($gameId);
-
-        return LazyCollection::make(function () use ($gameId, $characterNameMap) {
+        return LazyCollection::make(function () use ($gameId) {
             foreach (DB::cursor(self::forGameSql(), [$gameId, $gameId]) as $row) {
-                yield static::fromIndexRow($row, $characterNameMap);
+                yield static::fromIndexRow($row);
             }
         });
     }
@@ -302,49 +336,21 @@ class GameDialogueText extends Model
             ->deleteAllDocuments();
     }
 
-    protected static function fromIndexRow(object $row, ?array $characterNameMap = null): self
+    protected static function fromIndexRow(object $row): self
     {
         $characterIds = is_array($row->character_ids)
             ? $row->character_ids
             : static::parsePostgresArray($row->character_ids);
 
-        $characterNames = [];
-        if (! empty($characterIds)) {
-            if ($characterNameMap !== null) {
-                foreach ($characterIds as $characterId) {
-                    if (isset($characterNameMap[$characterId])) {
-                        $characterNames[] = $characterNameMap[$characterId];
-                    }
-                }
-            } else {
-                $characters = Character::whereIn('id', $characterIds)->get();
-                foreach ($characters as $character) {
-                    $displayNames = $character->display_names;
-                    if (is_array($displayNames) && ! empty($displayNames)) {
-                        $characterNames[] = reset($displayNames);
-                    } else {
-                        $characterNames[] = $character->character_id;
-                    }
-                }
-            }
-        }
-
         $model = new static;
         $model->id = $row->text_id . '_' . $row->game_id . '_' . $row->language;
-        $model->text_id = $row->text_id;
-        $model->game_id = $row->game_id;
+        $model->text_id = (int) $row->text_id;
+        $model->game_id = (int) $row->game_id;
         $model->text_content = $row->text_content;
         $model->language = $row->language;
-        $model->game_name = $row->game_name;
-        $model->current_version_id = (int) $row->current_version_id;
-        $model->current_version = $row->current_version;
-        $model->current_version_published_at = $row->current_version_published_at;
         $model->version_ids = [(int) $row->current_version_id];
         $model->character_ids = $characterIds;
-        $model->character_names = $characterNames;
         $model->first_seen_version_id = (int) $row->first_seen_version_id;
-        $model->first_seen_version = $row->first_seen_version;
-        $model->first_seen_published_at = $row->first_seen_published_at;
         $model->exists = true;
 
         return $model;
@@ -382,9 +388,7 @@ class GameDialogueText extends Model
     }
 
     /**
-     * Collect stale dialogue document IDs for a game from both Meilisearch and
-     * historical database versions (covering recently-enqueued versions that may
-     * not yet be visible to Meilisearch's document fetch endpoint).
+     * Collect stale dialogue document IDs for a game currently stored in Meilisearch.
      *
      * @param  array<string, true>  $currentIds
      * @return array<int, string>
@@ -399,32 +403,20 @@ class GameDialogueText extends Model
             }
         }
 
-        $historicalRows = DB::table('dialogue_lines as dl')
-            ->join('unique_dialogue_texts as udt', 'dl.text_id', '=', 'udt.id')
-            ->where('dl.game_id', $gameId)
-            ->whereRaw("trim(udt.text_content) != ''")
-            ->select(['dl.text_id', 'dl.iso_code'])
-            ->distinct()
-            ->get();
-
-        foreach ($historicalRows as $row) {
-            $id = $row->text_id . '_' . $gameId . '_' . $row->iso_code;
-            if (! isset($currentIds[$id])) {
-                $staleIds[$id] = true;
-            }
-        }
-
         return array_keys($staleIds);
     }
 
     private static function forGameSql(): string
     {
-        return '
+        return "
             WITH current_version AS (
                 SELECT gv.id, gv.game_id
                 FROM game_versions gv
+                INNER JOIN games g ON g.id = gv.game_id
                 WHERE gv.game_id = ?
-                AND EXISTS (
+                  AND g.is_visible = true
+                  AND COALESCE(g.content_type, 'visual_novel') = 'visual_novel'
+                  AND EXISTS (
                     SELECT 1
                     FROM dialogue_lines dl
                     WHERE dl.game_id = gv.game_id
@@ -440,25 +432,41 @@ class GameDialogueText extends Model
                     dl.game_id,
                     udt.text_content,
                     dl.iso_code as language,
-                    g.name as game_name,
+                    COALESCE(g.source_language_id, 'eng') as source_language,
                     gv.id as current_version_id,
-                    gv.version as current_version,
-                    gv.published_at as current_version_published_at,
                     ARRAY_AGG(DISTINCT dl.character_id ORDER BY dl.character_id) FILTER (WHERE dl.character_id IS NOT NULL) as character_ids
                 FROM unique_dialogue_texts udt
                 INNER JOIN dialogue_lines dl ON udt.id = dl.text_id
                 INNER JOIN current_version cv ON cv.game_id = dl.game_id AND dl.version_ids @> ARRAY[cv.id::integer]
                 INNER JOIN game_versions gv ON gv.id = cv.id
                 INNER JOIN games g ON dl.game_id = g.id
-                GROUP BY udt.id, dl.game_id, udt.text_content, dl.iso_code, g.name, gv.id, gv.version, gv.published_at
+                WHERE dl.iso_code NOT LIKE 'q%'
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM version_supported_languages vsl
+                    WHERE vsl.game_version_id = gv.id
+                      AND vsl.iso_code = dl.iso_code
+                      AND vsl.is_available = false
+                  )
+                GROUP BY udt.id, dl.game_id, udt.text_content, dl.iso_code, g.source_language_id, gv.id
+            ),
+            deduped_texts AS (
+                SELECT ct.*
+                FROM current_texts ct
+                WHERE ct.language = ct.source_language
+                   OR NOT EXISTS (
+                    SELECT 1
+                    FROM current_texts src
+                    WHERE src.game_id = ct.game_id
+                      AND src.text_id = ct.text_id
+                      AND src.language = ct.source_language
+                  )
             ),
             first_seen AS (
                 SELECT DISTINCT ON (dl.text_id, dl.iso_code)
                     dl.text_id,
                     dl.iso_code as language,
-                    gv.id as first_seen_version_id,
-                    gv.version as first_seen_version,
-                    gv.published_at as first_seen_published_at
+                    gv.id as first_seen_version_id
                 FROM dialogue_lines dl
                 CROSS JOIN LATERAL unnest(dl.version_ids) AS v_id
                 INNER JOIN game_versions gv ON gv.id = v_id
@@ -466,31 +474,18 @@ class GameDialogueText extends Model
                 ORDER BY dl.text_id, dl.iso_code, gv.published_at ASC NULLS LAST, gv.id ASC
             )
             SELECT
-                current_texts.*,
-                first_seen.first_seen_version_id,
-                first_seen.first_seen_version,
-                first_seen.first_seen_published_at
-            FROM current_texts
+                deduped_texts.text_id,
+                deduped_texts.game_id,
+                deduped_texts.text_content,
+                deduped_texts.language,
+                deduped_texts.current_version_id,
+                deduped_texts.character_ids,
+                first_seen.first_seen_version_id
+            FROM deduped_texts
             INNER JOIN first_seen
-                ON first_seen.text_id = current_texts.text_id
-                AND first_seen.language = current_texts.language
-        ';
-    }
-
-    private static function characterNameMapForGame(int $gameId): array
-    {
-        return Character::query()
-            ->where('game_id', $gameId)
-            ->get(['id', 'character_id', 'display_names'])
-            ->mapWithKeys(function (Character $character) {
-                $displayNames = $character->display_names;
-                $name = is_array($displayNames) && ! empty($displayNames)
-                    ? reset($displayNames)
-                    : $character->character_id;
-
-                return [$character->id => $name];
-            })
-            ->all();
+                ON first_seen.text_id = deduped_texts.text_id
+                AND first_seen.language = deduped_texts.language
+        ";
     }
 
     public function toSearchableArray(): array
@@ -501,16 +496,9 @@ class GameDialogueText extends Model
             'game_id' => $this->game_id,
             'text_content' => $this->text_content,
             'language' => $this->language,
-            'game_name' => $this->game_name,
-            'current_version_id' => $this->current_version_id,
-            'current_version' => $this->current_version,
-            'current_version_published_at' => $this->formatDateForSearch($this->current_version_published_at ?? null),
             'version_ids' => $this->version_ids ?? [],
             'character_ids' => $this->character_ids ?? [],
-            'character_names' => $this->character_names ?? [],
             'first_seen_version_id' => $this->first_seen_version_id,
-            'first_seen_version' => $this->first_seen_version,
-            'first_seen_published_at' => $this->formatDateForSearch($this->first_seen_published_at ?? null),
         ];
     }
 
@@ -543,17 +531,6 @@ class GameDialogueText extends Model
         return [
             'version_ids' => 'array',
             'character_ids' => 'array',
-            'character_names' => 'array',
-
         ];
-    }
-
-    private function formatDateForSearch(mixed $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        return substr((string) $value, 0, 10);
     }
 }

@@ -97,14 +97,10 @@ it('aggregates dialogue texts per game for search indexing', function () {
     $records = GameDialogueText::getForGame($game->id)->keyBy('text_content');
 
     expect($records)->toHaveCount(2)
-        ->and($records['Shared line']->game_name)->toBe('Searchable Game')
         ->and($records['Shared line']->version_ids)->toBe([$versionB->id])
         ->and($records['Shared line']->character_ids)->toContain($bob->id)
-        ->and($records['Shared line']->character_names)->toContain('bob')
         ->and($records['Shared line']->first_seen_version_id)->toBe($versionA->id)
-        ->and($records['Shared line']->first_seen_version)->toBe('1.0')
-        ->and($records['Narration only']->character_ids)->toBe([])
-        ->and($records['Narration only']->character_names)->toBe([]);
+        ->and($records['Narration only']->character_ids)->toBe([]);
 
     $allTexts = GameDialogueText::getAllGameDialogueTexts();
 
@@ -117,41 +113,33 @@ it('aggregates dialogue texts per game for search indexing', function () {
     });
 
     expect($chunkedCount)->toBe(2)
-        ->and($chunkedRecords->keyBy('text_content')['Shared line']->character_names)->toContain('bob');
+        ->and($chunkedRecords->keyBy('text_content')['Shared line']->character_ids)->toContain($bob->id);
 });
 
 it('exposes dialogue search payloads and searchability metadata', function () {
     $model = new GameDialogueText;
-    $model->id = 123;
+    $model->id = '1_2_eng';
     $model->text_id = 1;
     $model->game_id = 2;
     $model->text_content = 'Index me';
     $model->language = 'eng';
-    $model->game_name = 'Game';
     $model->version_ids = [3];
     $model->character_ids = [4];
-    $model->character_names = ['Alice'];
+    $model->first_seen_version_id = 3;
 
     expect($model->toSearchableArray())->toBe([
-        'id' => 123,
+        'id' => '1_2_eng',
         'text_id' => 1,
         'game_id' => 2,
         'text_content' => 'Index me',
         'language' => 'eng',
-        'game_name' => 'Game',
-        'current_version_id' => null,
-        'current_version' => null,
-        'current_version_published_at' => null,
         'version_ids' => [3],
         'character_ids' => [4],
-        'character_names' => ['Alice'],
-        'first_seen_version_id' => null,
-        'first_seen_version' => null,
-        'first_seen_published_at' => null,
+        'first_seen_version_id' => 3,
     ])
         ->and($model->searchableAs())->toBe('game_dialogue_texts')
         ->and($model->shouldBeSearchable())->toBeTrue()
-        ->and($model->getScoutKey())->toBe(123)
+        ->and($model->getScoutKey())->toBe('1_2_eng')
         ->and($model->getScoutKeyName())->toBe('id');
 
     $model->text_content = '   ';

@@ -115,11 +115,124 @@ it('indexes only the current dialogue version and keeps first seen metadata', fu
         'This line is new.',
     ]);
 
-    expect($documents['This line survived.']['version_ids'])->toBe([$latestVersionId])
-        ->and($documents['This line survived.']['first_seen_version_id'])->toBe($oldVersionId)
-        ->and($documents['This line survived.']['first_seen_version'])->toBe('0.1')
+    expect($documents['This line survived.'])->toBe([
+        'id' => $sharedTextId . '_' . $game->id . '_eng',
+        'text_id' => $sharedTextId,
+        'game_id' => $game->id,
+        'text_content' => 'This line survived.',
+        'language' => 'eng',
+        'version_ids' => [$latestVersionId],
+        'character_ids' => [$characterId],
+        'first_seen_version_id' => $oldVersionId,
+    ])
         ->and($documents['This line is new.']['first_seen_version_id'])->toBe($latestVersionId)
         ->and($documents)->not->toHaveKey('This old line was removed.');
+});
+
+it('excludes hidden games, private-use languages, unavailable languages, and untranslated fallbacks', function () {
+    Queue::fake();
+
+    foreach ([
+        ['id' => 'eng', 'ref_name' => 'English', 'part1' => 'en', 'flag_code' => 'gb'],
+        ['id' => 'ita', 'ref_name' => 'Italian', 'part1' => 'it', 'flag_code' => 'it'],
+        ['id' => 'fra', 'ref_name' => 'French', 'part1' => 'fr', 'flag_code' => 'fr'],
+        ['id' => 'qbf', 'ref_name' => 'Placeholder', 'part1' => null, 'flag_code' => 'xx'],
+    ] as $lang) {
+        DB::table('iso_639_3_languages')->insertOrIgnore([
+            ...$lang,
+            'scope' => 'I',
+            'type' => 'L',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    $visibleGame = Game::factory()->create(['is_visible' => true, 'source_language_id' => 'eng']);
+    $hiddenGame = Game::factory()->create(['is_visible' => false]);
+    $now = now();
+
+    $visibleVersionId = DB::table('game_versions')->insertGetId([
+        'game_id' => $visibleGame->id,
+        'version' => '1.0',
+        'published_at' => '2024-02-01 00:00:00',
+        'is_latest' => true,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $hiddenVersionId = DB::table('game_versions')->insertGetId([
+        'game_id' => $hiddenGame->id,
+        'version' => '1.0',
+        'published_at' => '2024-02-01 00:00:00',
+        'is_latest' => true,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+
+    DB::table('version_supported_languages')->insert([
+        ['game_version_id' => $visibleVersionId, 'iso_code' => 'eng', 'is_available' => true, 'created_at' => $now, 'updated_at' => $now],
+        ['game_version_id' => $visibleVersionId, 'iso_code' => 'ita', 'is_available' => true, 'created_at' => $now, 'updated_at' => $now],
+        ['game_version_id' => $visibleVersionId, 'iso_code' => 'fra', 'is_available' => false, 'created_at' => $now, 'updated_at' => $now],
+    ]);
+
+    $englishTextId = DB::table('unique_dialogue_texts')->insertGetId([
+        'text_hash' => md5('Where are we?'),
+        'text_content' => 'Where are we?',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $translatedItalianTextId = DB::table('unique_dialogue_texts')->insertGetId([
+        'text_hash' => md5('Dove siamo?'),
+        'text_content' => 'Dove siamo?',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $unavailableFrenchTextId = DB::table('unique_dialogue_texts')->insertGetId([
+        'text_hash' => md5('Ou sommes-nous?'),
+        'text_content' => 'Ou sommes-nous?',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $privateUseTextId = DB::table('unique_dialogue_texts')->insertGetId([
+        'text_hash' => md5('Debug line'),
+        'text_content' => 'Debug line',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+    $hiddenTextId = DB::table('unique_dialogue_texts')->insertGetId([
+        'text_hash' => md5('Hidden game line'),
+        'text_content' => 'Hidden game line',
+        'created_at' => $now,
+        'updated_at' => $now,
+    ]);
+
+    DialogueLine::upsertVersionBatch($visibleGame->id, $visibleVersionId, [
+        ['character_id' => null, 'iso_code' => 'eng', 'file_path' => 's.rpy', 'line_number' => 1, 'text_id' => $englishTextId, 'context' => null, 'occurrence' => 1],
+        // Untranslated English fallback under Italian: must be deduplicated out
+        ['character_id' => null, 'iso_code' => 'ita', 'file_path' => 's.rpy', 'line_number' => 2, 'text_id' => $englishTextId, 'context' => null, 'occurrence' => 1],
+        // Real Italian translation: must be kept
+        ['character_id' => null, 'iso_code' => 'ita', 'file_path' => 's.rpy', 'line_number' => 3, 'text_id' => $translatedItalianTextId, 'context' => null, 'occurrence' => 1],
+        // Unavailable language (is_available=false): must be excluded
+        ['character_id' => null, 'iso_code' => 'fra', 'file_path' => 's.rpy', 'line_number' => 4, 'text_id' => $unavailableFrenchTextId, 'context' => null, 'occurrence' => 1],
+        // Private-use q* code: must be excluded
+        ['character_id' => null, 'iso_code' => 'qbf', 'file_path' => 's.rpy', 'line_number' => 5, 'text_id' => $privateUseTextId, 'context' => null, 'occurrence' => 1],
+    ]);
+
+    DialogueLine::upsertVersionBatch($hiddenGame->id, $hiddenVersionId, [
+        ['character_id' => null, 'iso_code' => 'eng', 'file_path' => 's.rpy', 'line_number' => 1, 'text_id' => $hiddenTextId, 'context' => null, 'occurrence' => 1],
+    ]);
+
+    $visibleDocs = GameDialogueText::getForGame($visibleGame->id);
+    expect($visibleDocs->pluck('id')->all())->toEqualCanonicalizing([
+        "{$englishTextId}_{$visibleGame->id}_eng",
+        "{$translatedItalianTextId}_{$visibleGame->id}_ita",
+    ]);
+
+    expect(GameDialogueText::getForGame($hiddenGame->id))->toBeEmpty()
+        ->and(GameDialogueText::indexableGameIds()->all())->toBe([$visibleGame->id])
+        ->and(GameDialogueText::getAllGameDialogueTexts()->pluck('id')->all())->toEqualCanonicalizing([
+            "{$englishTextId}_{$visibleGame->id}_eng",
+            "{$translatedItalianTextId}_{$visibleGame->id}_ita",
+        ]);
 });
 
 it('syncs a newly indexed game without sending any deletion task to Meilisearch', function () {
@@ -260,11 +373,12 @@ it('deletes only stale dialogue document IDs by primary key instead of delete-by
         ->andReturn(new DocumentsResults([
             'results' => [
                 ['id' => $survivingDocId],
+                ['id' => $removedDocId],
                 ['id' => $orphanMeiliDocId],
             ],
             'offset' => 0,
             'limit' => 1000,
-            'total' => 2,
+            'total' => 3,
         ]));
     $index->shouldReceive('deleteDocuments')
         ->once()

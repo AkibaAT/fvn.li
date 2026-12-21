@@ -6,6 +6,7 @@ use App\Models\Game;
 use App\Models\Rater;
 use App\Models\Rating;
 use App\Services\RatingCalculationService;
+use Illuminate\Database\Eloquent\Collection;
 
 function ratingCalculationServiceCapturingReindexes(array &$reindexedGames): RatingCalculationService
 {
@@ -20,6 +21,13 @@ function ratingCalculationServiceCapturingReindexes(array &$reindexedGames): Rat
                 'rating_score' => $game->rating_score,
                 'rating_count' => $game->rating_count,
             ];
+        }
+
+        protected function refreshGameSearchIndexes(Collection $games): void
+        {
+            foreach ($games as $game) {
+                $this->refreshGameSearchIndex($game);
+            }
         }
     };
 }
@@ -66,6 +74,11 @@ it('refreshes game search documents during bulk rating recalculation', function 
         'rating_score' => 5.0,
         'rating_count' => 8,
     ]);
+    $unchangedGame = Game::factory()->create([
+        'is_visible' => true,
+        'rating_score' => null,
+        'rating_count' => 0,
+    ]);
     $hiddenGame = Game::factory()->create([
         'is_visible' => false,
         'rating_score' => 3.0,
@@ -73,7 +86,7 @@ it('refreshes game search documents during bulk rating recalculation', function 
     ]);
     $rater = Rater::factory()->create();
 
-    Rating::create([
+    Rating::withoutEvents(fn () => Rating::create([
         'game_id' => $ratedGame->id,
         'rater_id' => $rater->id,
         'rating' => 5,
@@ -82,7 +95,7 @@ it('refreshes game search documents during bulk rating recalculation', function 
         'is_reviewed' => true,
         'source_platform' => 'itch_io',
         'published_at' => now(),
-    ]);
+    ]));
 
     $reindexedGames = [];
     $updatedCount = ratingCalculationServiceCapturingReindexes($reindexedGames)->recalculateAllGameRatings();
@@ -92,6 +105,7 @@ it('refreshes game search documents during bulk rating recalculation', function 
         ->and($ratedGame->fresh()->rating_count)->toBe(1)
         ->and($unratedGame->fresh()->rating_score)->toBeNull()
         ->and($unratedGame->fresh()->rating_count)->toBe(0)
+        ->and($unchangedGame->fresh()->rating_count)->toBe(0)
         ->and($hiddenGame->fresh()->rating_score)->toBe(3.0)
         ->and($reindexedGames)->toBe([
             [
