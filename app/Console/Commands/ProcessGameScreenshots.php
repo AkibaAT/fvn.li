@@ -184,8 +184,12 @@ class ProcessGameScreenshots extends Command
                 $tempFile = tempnam(sys_get_temp_dir(), 'screenshot_');
                 file_put_contents($tempFile, $content);
 
-                // Clean up existing screenshots for this game and URL
-                $this->cleanupExistingScreenshots($game->id, $sourceUrl);
+                // Clean up existing screenshots for this game and URL (preserving custom_screenshots paths)
+                $this->cleanupExistingScreenshots(
+                    $game->id,
+                    $sourceUrl,
+                    Game::screenshotStoragePaths($game->custom_screenshots)
+                );
 
                 $baseFilename = $this->generateScreenshotFilename($game, $sourceUrl, $content);
 
@@ -249,8 +253,10 @@ class ProcessGameScreenshots extends Command
 
     /**
      * Clean up existing screenshot files for a game based on URL hash
+     *
+     * @param  array<int, string>  $protectedPaths
      */
-    private function cleanupExistingScreenshots(int $gameId, string $sourceUrl): void
+    private function cleanupExistingScreenshots(int $gameId, string $sourceUrl, array $protectedPaths = []): void
     {
         $this->info('Cleaning up existing screenshots...');
 
@@ -260,6 +266,10 @@ class ProcessGameScreenshots extends Command
         $pattern = "/^{$gameId}_screenshot_{$urlHash}_[a-f0-9]{8}/";
 
         foreach ($files as $file) {
+            if (in_array($file, $protectedPaths, true)) {
+                continue;
+            }
+
             $filename = basename($file);
             if (preg_match($pattern, $filename)) {
                 $this->info("Deleting: {$filename}");

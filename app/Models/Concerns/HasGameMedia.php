@@ -13,6 +13,40 @@ trait HasGameMedia
         return hash('sha256', (string) ($screenshot['url'] ?? $screenshot['optimized']['large']['path'] ?? ''));
     }
 
+    /**
+     * Collect all public-disk paths referenced by a screenshots array.
+     *
+     * @param  array<int, mixed>|null  $screenshots
+     * @return array<int, string>
+     */
+    public static function screenshotStoragePaths(?array $screenshots): array
+    {
+        $paths = [];
+
+        foreach ($screenshots ?? [] as $screenshot) {
+            if (! is_array($screenshot)) {
+                continue;
+            }
+
+            if (is_array($screenshot['optimized'] ?? null)) {
+                foreach ($screenshot['optimized'] as $variant) {
+                    if (is_array($variant) && isset($variant['path']) && is_string($variant['path']) && $variant['path'] !== '') {
+                        $paths[] = $variant['path'];
+                    }
+                }
+            }
+
+            foreach (['url', 'thumbnail_url'] as $urlKey) {
+                $url = $screenshot[$urlKey] ?? null;
+                if (is_string($url) && str_contains($url, '/storage/')) {
+                    $paths[] = substr($url, strpos($url, '/storage/') + strlen('/storage/'));
+                }
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
     public function hasThumbnail(): bool
     {
         return ! empty($this->thumb_url) || ! empty($this->screenshots);
@@ -53,13 +87,20 @@ trait HasGameMedia
 
         $updatedScreenshots = [];
         $hasOptimized = false;
+        $protectedPaths = self::screenshotStoragePaths($this->custom_screenshots);
 
         foreach ($this->screenshots as $screenshot) {
             if (isset($screenshot['optimized'])) {
                 $hasOptimized = true;
-                foreach ($screenshot['optimized'] as $variant) {
-                    if (isset($variant['path'])) {
-                        Storage::disk('public')->delete($variant['path']);
+                if (is_array($screenshot['optimized'])) {
+                    foreach ($screenshot['optimized'] as $variant) {
+                        if (
+                            is_array($variant)
+                            && isset($variant['path'])
+                            && ! in_array($variant['path'], $protectedPaths, true)
+                        ) {
+                            Storage::disk('public')->delete($variant['path']);
+                        }
                     }
                 }
             }

@@ -50,7 +50,8 @@ class RepairGameImages extends Command
             ->where('is_visible', true)
             ->where(function (Builder $query): void {
                 $query->whereNotNull('thumb_url')
-                    ->orWhereNotNull('screenshots');
+                    ->orWhereNotNull('screenshots')
+                    ->orWhereNotNull('custom_screenshots');
             });
         $this->applyGameSelectionFilters($query);
 
@@ -74,37 +75,39 @@ class RepairGameImages extends Command
 
         foreach ($games as $game) {
             $screenshotIssues = $this->integrityService->screenshotIssues($game->screenshots);
+            $customScreenshotIssues = $this->integrityService->screenshotIssues($game->custom_screenshots);
             $thumbnailIssues = $game->hasThumbnail()
                 ? $this->integrityService->thumbnailIssues($game->optimized_thumbnails)
                 : [];
 
-            if ($screenshotIssues === [] && $thumbnailIssues === []) {
+            if ($screenshotIssues === [] && $customScreenshotIssues === [] && $thumbnailIssues === []) {
                 continue;
             }
 
             $invalidGames++;
             $this->newLine();
             $this->warn("{$game->name} (ID: {$game->id}) has invalid processed images:");
-            $this->displayIssues($screenshotIssues, $thumbnailIssues);
+            $this->displayIssues($screenshotIssues, $customScreenshotIssues, $thumbnailIssues);
 
             if ($dryRun) {
                 continue;
             }
 
-            $this->repairGame($game, $screenshotIssues, $thumbnailIssues, $quality);
+            $this->repairGame($game, $screenshotIssues, $customScreenshotIssues, $thumbnailIssues, $quality);
 
             $remainingScreenshotIssues = $this->integrityService->screenshotIssues($game->screenshots);
+            $remainingCustomScreenshotIssues = $this->integrityService->screenshotIssues($game->custom_screenshots);
             $remainingThumbnailIssues = $game->hasThumbnail()
                 ? $this->integrityService->thumbnailIssues($game->optimized_thumbnails)
                 : [];
 
-            if ($remainingScreenshotIssues === [] && $remainingThumbnailIssues === []) {
+            if ($remainingScreenshotIssues === [] && $remainingCustomScreenshotIssues === [] && $remainingThumbnailIssues === []) {
                 $repairedGames++;
                 $this->info("Repaired {$game->name}.");
             } else {
                 $failedGames++;
                 $this->error("{$game->name} still has invalid processed images after repair:");
-                $this->displayIssues($remainingScreenshotIssues, $remainingThumbnailIssues);
+                $this->displayIssues($remainingScreenshotIssues, $remainingCustomScreenshotIssues, $remainingThumbnailIssues);
             }
         }
 
@@ -122,9 +125,10 @@ class RepairGameImages extends Command
 
     /**
      * @param  array<int, array<int, string>>  $screenshotIssues
+     * @param  array<int, array<int, string>>  $customScreenshotIssues
      * @param  array<int, string>  $thumbnailIssues
      */
-    private function repairGame(Game $game, array $screenshotIssues, array $thumbnailIssues, int $quality): void
+    private function repairGame(Game $game, array $screenshotIssues, array $customScreenshotIssues, array $thumbnailIssues, int $quality): void
     {
         if ($screenshotIssues !== []) {
             $screenshots = $game->screenshots ?? [];
@@ -138,6 +142,24 @@ class RepairGameImages extends Command
             } catch (Exception $e) {
                 $this->error("Screenshot repair failed: {$e->getMessage()}");
                 Log::error('Processed screenshot repair failed', [
+                    'game_id' => $game->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($customScreenshotIssues !== []) {
+            $customScreenshots = $game->custom_screenshots ?? [];
+            foreach (array_keys($customScreenshotIssues) as $index) {
+                unset($customScreenshots[$index]['optimized']);
+            }
+            $game->custom_screenshots = array_values($customScreenshots);
+
+            try {
+                $this->imageProcessingService->processGameCustomScreenshots($game, $quality);
+            } catch (Exception $e) {
+                $this->error("Custom screenshot repair failed: {$e->getMessage()}");
+                Log::error('Processed custom screenshot repair failed', [
                     'game_id' => $game->id,
                     'error' => $e->getMessage(),
                 ]);
@@ -163,13 +185,20 @@ class RepairGameImages extends Command
 
     /**
      * @param  array<int, array<int, string>>  $screenshotIssues
+     * @param  array<int, array<int, string>>  $customScreenshotIssues
      * @param  array<int, string>  $thumbnailIssues
      */
-    private function displayIssues(array $screenshotIssues, array $thumbnailIssues): void
+    private function displayIssues(array $screenshotIssues, array $customScreenshotIssues, array $thumbnailIssues): void
     {
         foreach ($screenshotIssues as $index => $issues) {
             foreach ($issues as $issue) {
                 $this->line('  screenshot ' . ($index + 1) . ": {$issue}");
+            }
+        }
+
+        foreach ($customScreenshotIssues as $index => $issues) {
+            foreach ($issues as $issue) {
+                $this->line('  custom screenshot ' . ($index + 1) . ": {$issue}");
             }
         }
 

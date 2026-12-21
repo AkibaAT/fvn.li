@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Game;
 use App\Services\ImageDownloadUrlValidator;
 use App\Services\ImageProcessingService;
+use App\Services\ItchGameMetadataExtractor;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -84,6 +85,64 @@ test('repair images regenerates only invalid screenshots and verifies the result
         ->and($game->screenshots[1]['optimized'])->toEqual($healthyVariants);
 
     foreach ($game->screenshots[0]['optimized'] as $variant) {
+        expect(Storage::disk('public')->exists($variant['path']))->toBeTrue();
+    }
+});
+
+test('repair images regenerates invalid custom screenshots and protects shared screenshot files', function () {
+    $customUrl = 'https://img.itch.zone/custom-missing.png';
+    $sharedVariants = repairImageVariants('screenshots/shared', ['small', 'default', 'large']);
+    $thumbnailVariants = repairImageVariants('thumbnails/healthy', ['small', 'default']);
+    repairStoreVariants($sharedVariants);
+    repairStoreVariants($thumbnailVariants);
+
+    $game = Game::factory()->create([
+        'has_custom_page' => true,
+        'thumb_url' => 'https://img.itch.zone/thumb.png',
+        'screenshots' => [[
+            'url' => 'https://img.itch.zone/shared.png',
+            'optimized' => $sharedVariants,
+        ]],
+        'custom_screenshots' => [[
+            'url' => $customUrl,
+            'thumbnail_url' => $customUrl,
+        ]],
+        'optimized_thumbnails' => $thumbnailVariants,
+    ]);
+
+    $mock = new MockHandler([
+        new Response(200, ['Content-Type' => 'image/png'], repairImagePayload()),
+    ]);
+    $service = new ImageProcessingService(
+        new Client(['handler' => HandlerStack::create($mock)]),
+        new ImageDownloadUrlValidator,
+    );
+    $this->app->instance(ImageProcessingService::class, $service);
+
+    $this->artisan('games:repair-images', ['--game-id' => $game->id])
+        ->expectsOutputToContain('custom screenshot 1: small: missing path metadata')
+        ->expectsOutputToContain("Repaired {$game->name}.")
+        ->assertSuccessful();
+
+    $game->refresh();
+    expect($game->custom_screenshots[0]['optimized'])->toHaveKeys(['small', 'default', 'large'])
+        ->and($game->custom_screenshots[0]['thumbnail_url'])->toBe($customUrl);
+
+    foreach ($game->custom_screenshots[0]['optimized'] as $variant) {
+        expect(Storage::disk('public')->exists($variant['path']))->toBeTrue();
+    }
+
+    // Replacing itch.io screenshots must not delete files still referenced by custom_screenshots
+    $game->update([
+        'custom_screenshots' => $game->screenshots,
+    ]);
+    $extractor = app(ItchGameMetadataExtractor::class);
+    $cleanup = new ReflectionMethod($extractor, 'cleanupRemovedScreenshots');
+    $cleanup->invoke($extractor, $game, [[
+        'url' => 'https://img.itch.zone/brand-new.png',
+    ]]);
+
+    foreach ($sharedVariants as $variant) {
         expect(Storage::disk('public')->exists($variant['path']))->toBeTrue();
     }
 });

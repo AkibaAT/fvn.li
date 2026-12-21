@@ -131,10 +131,13 @@ class GameMediaEditorService
             }
 
             $deletedScreenshot = $screenshots[$index];
-            if (! in_array($deletedScreenshot, $game->screenshots ?? [], true)) {
-                DB::afterCommit(fn () => $this->deleteScreenshotFiles($deletedScreenshot));
-            }
             array_splice($screenshots, $index, 1);
+
+            $protectedPaths = array_values(array_unique([
+                ...Game::screenshotStoragePaths($game->screenshots),
+                ...Game::screenshotStoragePaths($screenshots),
+            ]));
+            DB::afterCommit(fn () => $this->deleteScreenshotFiles($deletedScreenshot, $protectedPaths));
 
             $game->update([
                 'custom_screenshots' => $screenshots,
@@ -187,7 +190,10 @@ class GameMediaEditorService
         });
     }
 
-    private function deleteScreenshotFiles(array $screenshot): void
+    /**
+     * @param  array<int, string>  $protectedPaths
+     */
+    private function deleteScreenshotFiles(array $screenshot, array $protectedPaths = []): void
     {
         $isCustomScreenshot = isset($screenshot['optimized']) || isset($screenshot['uploaded_at']);
 
@@ -195,30 +201,38 @@ class GameMediaEditorService
             return;
         }
 
-        $this->deleteOptimizedVariants($screenshot['optimized'] ?? []);
-        $this->deleteStorageAsset($screenshot['url'] ?? null);
+        $this->deleteOptimizedVariants($screenshot['optimized'] ?? [], $protectedPaths);
+        $this->deleteStorageAsset($screenshot['url'] ?? null, $protectedPaths);
 
         if (($screenshot['thumbnail_url'] ?? null) !== ($screenshot['url'] ?? null)) {
-            $this->deleteStorageAsset($screenshot['thumbnail_url'] ?? null);
+            $this->deleteStorageAsset($screenshot['thumbnail_url'] ?? null, $protectedPaths);
         }
     }
 
-    private function deleteOptimizedVariants(array $variants): void
+    /**
+     * @param  array<int, string>  $protectedPaths
+     */
+    private function deleteOptimizedVariants(array $variants, array $protectedPaths = []): void
     {
         foreach ($variants as $variant) {
-            if (isset($variant['path'])) {
+            if (is_array($variant) && isset($variant['path']) && ! in_array($variant['path'], $protectedPaths, true)) {
                 Storage::disk('public')->delete($variant['path']);
             }
         }
     }
 
-    private function deleteStorageAsset(?string $url): void
+    /**
+     * @param  array<int, string>  $protectedPaths
+     */
+    private function deleteStorageAsset(?string $url, array $protectedPaths = []): void
     {
         if (! $url || ! str_contains($url, '/storage/')) {
             return;
         }
 
         $path = substr($url, strpos($url, '/storage/') + strlen('/storage/'));
-        Storage::disk('public')->delete($path);
+        if (! in_array($path, $protectedPaths, true)) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

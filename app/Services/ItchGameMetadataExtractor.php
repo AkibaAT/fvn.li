@@ -278,20 +278,17 @@ class ItchGameMetadataExtractor
     private function cleanupScreenshotOptimizedImages(Game $game, array $screenshot, array $keptScreenshots = []): void
     {
         try {
+            $preservedPaths = array_values(array_unique([
+                ...Game::screenshotStoragePaths($keptScreenshots),
+                ...Game::screenshotStoragePaths($game->custom_screenshots),
+            ]));
+
             if (($screenshot['optimized'] ?? null) === true) {
-                $preservedPaths = [];
                 $preservedPrefixes = [];
-                foreach ($keptScreenshots as $kept) {
-                    if (isset($kept['url'])) {
+                foreach ([...$keptScreenshots, ...($game->custom_screenshots ?? [])] as $kept) {
+                    if (is_array($kept) && isset($kept['url']) && is_string($kept['url'])) {
                         $keptUrlHash = substr(md5($kept['url']), 0, 8);
                         $preservedPrefixes[] = "screenshots/{$game->id}_screenshot_{$keptUrlHash}_";
-                    }
-                    if (is_array($kept['optimized'] ?? null)) {
-                        foreach ($kept['optimized'] as $variant) {
-                            if (is_array($variant) && isset($variant['path'])) {
-                                $preservedPaths[] = $variant['path'];
-                            }
-                        }
                     }
                 }
 
@@ -318,7 +315,7 @@ class ItchGameMetadataExtractor
             }
 
             foreach ($screenshot['optimized'] ?? [] as $variant) {
-                if (isset($variant['path'])) {
+                if (isset($variant['path']) && ! in_array($variant['path'], $preservedPaths, true)) {
                     Storage::disk('public')->delete($variant['path']);
                     Log::info('Cleaned up optimized screenshot', [
                         'game_id' => $game->id,

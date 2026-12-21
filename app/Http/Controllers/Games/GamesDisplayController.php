@@ -419,7 +419,7 @@ class GamesDisplayController extends Controller
         $sanitizer->sanitizeGameModel($game);
 
         $originalScreenshots = $game->getScreenshots();
-        $customScreenshots = is_array($game->custom_screenshots)
+        $customScreenshots = $game->has_custom_page && is_array($game->custom_screenshots)
             ? $game->resolveScreenshots($game->custom_screenshots)
             : null;
         $effectiveScreenshots = $game->getEffectiveScreenshots();

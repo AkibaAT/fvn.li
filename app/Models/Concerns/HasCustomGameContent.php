@@ -78,7 +78,7 @@ trait HasCustomGameContent
         $this->update([
             'has_custom_page' => true,
             'custom_description' => $this->full_description,
-            'custom_screenshots' => $this->screenshots ?: [],
+            'custom_screenshots' => ! empty($this->screenshots) ? $this->screenshots : null,
             'custom_assets' => [],
             'custom_page_updated_at' => now(),
             'custom_page_updated_by' => $user->id,

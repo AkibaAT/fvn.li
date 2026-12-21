@@ -201,13 +201,60 @@ class ImageProcessingService
             return;
         }
 
-        $this->progress('    [Images] Processing ' . count($game->screenshots) . " screenshots\n");
+        $game->screenshots = $this->processScreenshotList(
+            $game,
+            $game->screenshots,
+            Game::screenshotStoragePaths($game->custom_screenshots),
+            $quality,
+            $force,
+        );
+    }
+
+    /**
+     * Process all custom screenshots for a game whose processed files are missing or unoptimized.
+     *
+     * @throws Exception|GuzzleException
+     */
+    public function processGameCustomScreenshots(Game $game, int $quality = 80, bool $force = false): void
+    {
+        if (empty($game->custom_screenshots)) {
+            Log::info('No custom screenshots to process', ['game_id' => $game->id]);
+
+            return;
+        }
+
+        $game->custom_screenshots = $this->processScreenshotList(
+            $game,
+            $game->custom_screenshots,
+            Game::screenshotStoragePaths($game->screenshots),
+            $quality,
+            $force,
+            preserveMetadata: true,
+        );
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $screenshots
+     * @param  array<int, string>  $protectedPaths
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws Exception|GuzzleException
+     */
+    private function processScreenshotList(
+        Game $game,
+        array $screenshots,
+        array $protectedPaths,
+        int $quality,
+        bool $force,
+        bool $preserveMetadata = false,
+    ): array {
+        $this->progress('    [Images] Processing ' . count($screenshots) . " screenshots\n");
 
         $updatedScreenshots = [];
         $processableScreenshots = 0;
         $optimizedScreenshots = 0;
 
-        foreach ($game->screenshots as $index => $screenshot) {
+        foreach ($screenshots as $index => $screenshot) {
             $sourceUrl = $screenshot['url'] ?? null;
 
             if (empty($sourceUrl)) {
@@ -236,8 +283,8 @@ class ImageProcessingService
                 $tempFile = tempnam(sys_get_temp_dir(), 'screenshot_');
                 file_put_contents($tempFile, $content);
 
-                // Clean up existing screenshots for this game and URL
-                $this->cleanupExistingScreenshots($game->id, $sourceUrl);
+                // Clean up existing screenshots for this game and URL (preserving any files referenced elsewhere)
+                $this->cleanupExistingScreenshots($game->id, $sourceUrl, $protectedPaths);
 
                 $baseFilename = $this->generateScreenshotFilename($game, $sourceUrl, $content);
 
@@ -275,10 +322,11 @@ class ImageProcessingService
                     ];
                 }
 
-                $updatedScreenshots[] = [
-                    'url' => $sourceUrl,
-                    'optimized' => $optimizedVariants,
-                ];
+                $entry = $preserveMetadata ? $screenshot : ['url' => $sourceUrl];
+                $entry['url'] = $sourceUrl;
+                $entry['optimized'] = $optimizedVariants;
+
+                $updatedScreenshots[] = $entry;
                 $optimizedScreenshots++;
 
                 unlink($tempFile);
@@ -294,11 +342,11 @@ class ImageProcessingService
             }
         }
 
-        $game->screenshots = $updatedScreenshots;
-
         if ($processableScreenshots > 0 && $optimizedScreenshots === 0) {
             throw new Exception('Failed to optimize any screenshots');
         }
+
+        return $updatedScreenshots;
     }
 
     /**
@@ -494,8 +542,10 @@ class ImageProcessingService
 
     /**
      * Clean up existing screenshot files for a game based on URL hash
+     *
+     * @param  array<int, string>  $protectedPaths
      */
-    private function cleanupExistingScreenshots(int $gameId, string $sourceUrl): void
+    private function cleanupExistingScreenshots(int $gameId, string $sourceUrl, array $protectedPaths = []): void
     {
         $files = Storage::disk('public')->files(self::SCREENSHOTS_PATH);
 
@@ -503,6 +553,10 @@ class ImageProcessingService
         $pattern = "/^{$gameId}_screenshot_{$urlHash}_[a-f0-9]{8}/";
 
         foreach ($files as $file) {
+            if (in_array($file, $protectedPaths, true)) {
+                continue;
+            }
+
             $filename = basename($file);
             if (preg_match($pattern, $filename)) {
                 Storage::disk('public')->delete($file);
