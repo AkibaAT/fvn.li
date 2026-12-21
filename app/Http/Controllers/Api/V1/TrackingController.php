@@ -40,7 +40,7 @@ class TrackingController extends Controller
             'status' => ['sometimes', 'string', 'in:reading,completed,plan_to_read,on_hold,dropped'],
             'started_at' => ['sometimes', 'nullable', 'date'],
             'completed_at' => ['sometimes', 'nullable', 'date'],
-            'personal_notes' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'public_notes' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'is_receiving_updates' => ['sometimes', 'boolean'],
         ]);
         if ($input === []) {
@@ -48,6 +48,11 @@ class TrackingController extends Controller
         }
         if (! $visible->canReceiveUpdates() && ($input['is_receiving_updates'] ?? false)) {
             throw ValidationException::withMessages(['is_receiving_updates' => $visible->is_paid ? 'Updates are unavailable for paid games.' : 'Updates are unavailable for delisted games.']);
+        }
+
+        if (array_key_exists('public_notes', $input)) {
+            $input['personal_notes'] = $input['public_notes'];
+            unset($input['public_notes']);
         }
 
         return new TrackingResource($progress->save($request->user()->id, $visible, $input)->setRelation('game', $visible));

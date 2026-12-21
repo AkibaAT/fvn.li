@@ -439,7 +439,8 @@ it('adds, toggles, moves, updates, reorders, and removes list entries', function
     $this->actingAs($user)->postJson(route('api.games.add-to-list', $game), [
         'list_type' => 'reading',
     ])->assertOk()
-        ->assertJsonPath('action', 'added');
+        ->assertJsonPath('action', 'added')
+        ->assertJsonMissingPath('entry.game');
 
     $entry = VnListEntry::where('vn_list_id', $reading->id)->where('game_id', $game->id)->firstOrFail();
 

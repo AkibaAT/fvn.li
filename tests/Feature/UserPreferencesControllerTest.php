@@ -209,3 +209,16 @@ it('validates ignored game payloads', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['game_id']);
 });
+
+it('rejects oversized preference arrays without a query per item', function (string $route, string $field, int $max, string $table) {
+    $this->actingAs(User::factory()->create());
+    DB::enableQueryLog();
+
+    $this->putJson(route($route), [$field => array_map(strval(...), range(1, $max + 1))])
+        ->assertUnprocessable()->assertJsonValidationErrors($field);
+
+    expect(collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], "\"{$table}\"")))->toBeEmpty();
+})->with([
+    'tags' => ['user.excluded-tags.update', 'excluded_tags', UserPreference::MAX_EXCLUDED_TAGS, 'tags'],
+    'languages' => ['user.language-preferences.update', 'preferred_languages', UserPreference::MAX_PREFERRED_LANGUAGES, 'iso_639_3_languages'],
+]);

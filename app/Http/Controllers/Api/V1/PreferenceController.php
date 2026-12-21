@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserApi\GameResource;
 use App\Models\Game;
+use App\Models\UserPreference;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -25,6 +26,11 @@ class PreferenceController extends Controller
 
     public function update(Request $request): JsonResponse
     {
+        // Laravel validates every item even when the array exceeds max.
+        $request->validate([
+            'preferred_languages' => ['sometimes', 'array', 'max:' . UserPreference::MAX_PREFERRED_LANGUAGES],
+            'excluded_tag_ids' => ['sometimes', 'array', 'max:' . UserPreference::MAX_EXCLUDED_TAGS],
+        ]);
         $input = $request->validate([
             'preferred_languages' => ['sometimes', 'array'],
             'preferred_languages.*' => ['string', 'distinct', 'exists:iso_639_3_languages,id'],

@@ -9,6 +9,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Models\VnListEntry;
+use Illuminate\Support\Facades\DB;
 
 function userApiToken(User $user, array $abilities): string
 {
@@ -175,7 +176,7 @@ it('validates tracking writes and throttles writes per account', function () {
     $this->withToken(userApiToken($user, ['tracking:read', 'tracking:write', 'preferences:read', 'preferences:write']));
 
     $this->patchJson("/api/v1/me/tracked-games/{$paid->id}", ['is_receiving_updates' => true])->assertUnprocessable();
-    $this->patchJson("/api/v1/me/tracked-games/{$paid->id}", ['personal_notes' => 'Wishlisted'])->assertCreated()
+    $this->patchJson("/api/v1/me/tracked-games/{$paid->id}", ['public_notes' => 'Wishlisted'])->assertCreated()
         ->assertJsonPath('data.status', 'reading')->assertJsonPath('data.is_receiving_updates', false);
     $this->patchJson("/api/v1/me/tracked-games/{$game->id}", ['game_version_id' => $wrongVersion->id])->assertUnprocessable();
     $this->patchJson("/api/v1/me/tracked-games/{$game->id}", ['game_version_id' => 'abc'])->assertUnprocessable()
@@ -184,10 +185,10 @@ it('validates tracking writes and throttles writes per account', function () {
         ->assertJsonValidationErrors('status');
     $this->patchJson("/api/v1/me/tracked-games/{$game->id}", [
         'status' => 'reading', 'is_receiving_updates' => true, 'game_version_id' => $version->id,
-        'started_at' => '2026-09-01', 'personal_notes' => 'Keep private',
+        'started_at' => '2026-09-01', 'public_notes' => 'Great soundtrack',
     ])->assertCreated()->assertJsonPath('data.is_receiving_updates', true)
         ->assertJsonPath('data.game_version_id', $version->id)
-        ->assertJsonPath('data.personal_notes', 'Keep private');
+        ->assertJsonPath('data.public_notes', 'Great soundtrack');
     expect($this->getJson('/api/v1/me/tracked-games')->assertOk()->json('data.*.game_id'))->toEqualCanonicalizing([$paid->id, $game->id]);
     $tag = Tag::create(['name' => 'Horror']);
     $this->patchJson('/api/v1/me/search-preferences', ['excluded_tag_ids' => [(string) $tag->id]])->assertOk()
@@ -240,3 +241,16 @@ it('limits anonymous requests by IP before authentication', function () {
     $this->getJson('/api/v1/games')
         ->assertStatus(429)->assertHeader('Retry-After')->assertHeader('X-RateLimit-Limit', '300');
 });
+
+it('rejects oversized preference arrays without a query per item', function (string $field, array $values, string $table) {
+    $token = userApiToken(User::factory()->create(), ['preferences:write']);
+    DB::enableQueryLog();
+
+    $this->withToken($token)->patchJson('/api/v1/me/search-preferences', [$field => $values])
+        ->assertUnprocessable()->assertJsonValidationErrors($field);
+
+    expect(collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], "\"{$table}\"")))->toBeEmpty();
+})->with([
+    'tags' => ['excluded_tag_ids', range(1, UserPreference::MAX_EXCLUDED_TAGS + 1), 'tags'],
+    'languages' => ['preferred_languages', array_map(fn (int $i) => "l{$i}", range(0, UserPreference::MAX_PREFERRED_LANGUAGES)), 'iso_639_3_languages'],
+]);

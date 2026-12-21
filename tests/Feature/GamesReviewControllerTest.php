@@ -95,3 +95,23 @@ test('game reviews endpoint validates filter parameters', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['selectedRating', 'perPage']);
 });
+
+test('game reviews endpoint omits external metadata', function () {
+    $game = Game::factory()->create();
+    Rating::create([
+        'game_id' => $game->id,
+        'user_id' => User::factory()->create()->id,
+        'rating' => 4,
+        'review' => 'Current text',
+        'is_visible' => true,
+        'is_reviewed' => true,
+        'published_at' => now(),
+        'source_platform' => 'fvn_li',
+        'external_metadata' => ['merged_reviews' => [['review' => 'Moderated text']]],
+    ]);
+
+    $this->getJson(route('browser-api.games.reviews', $game->id))
+        ->assertOk()
+        ->assertJsonCount(1, 'reviews.data')
+        ->assertJsonMissingPath('reviews.data.0.external_metadata');
+});

@@ -35,8 +35,9 @@ class UserPreferencesController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
+        // Laravel validates every item even when the array exceeds max.
+        $request->validate(['preferred_languages' => 'nullable|array|max:' . UserPreference::MAX_PREFERRED_LANGUAGES]);
         $request->validate([
-            'preferred_languages' => 'nullable|array',
             'preferred_languages.*' => 'string|distinct|exists:iso_639_3_languages,id',
         ]);
 
@@ -73,8 +74,9 @@ class UserPreferencesController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
+        // Laravel validates every item even when the array exceeds max.
+        $request->validate(['excluded_tags' => 'nullable|array|max:' . UserPreference::MAX_EXCLUDED_TAGS]);
         $request->validate([
-            'excluded_tags' => 'nullable|array',
             'excluded_tags.*' => 'integer|exists:tags,id',
         ]);
 

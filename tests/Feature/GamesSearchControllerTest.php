@@ -291,9 +291,12 @@ it('returns simple autocomplete results without selecting a missing cover image 
     $this->getJson(route('api.games.search', ['q' => 'Autocomplete']))
         ->assertOk()
         ->assertJsonCount(1)
-        ->assertJsonPath('0.id', $game->id)
-        ->assertJsonPath('0.name', 'Autocomplete Match')
-        ->assertJsonPath('0.thumb_url', 'https://example.com/thumb.png');
+        ->assertExactJson([[
+            'id' => $game->id,
+            'name' => 'Autocomplete Match',
+            'slug' => $game->slug,
+            'thumb_url' => 'https://example.com/thumb.png',
+        ]]);
 });
 
 it('matches autocomplete queries against authors and custom tags case-insensitively', function () {

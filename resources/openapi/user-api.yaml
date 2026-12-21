@@ -5,7 +5,7 @@ info:
     license:
         name: MIT
         identifier: MIT
-    description: "Visible catalog games and the token owner's private tags, lists, tracking, and search preferences. Ratings, reviews, profile, export, account deletion, social account linking, and token management are website-only."
+    description: "Visible catalog games and the token owner's private tags, lists, tracking, and search preferences. Tracking `public_notes` appear on public lists; use a list entry's `private_notes` for private text. Ratings, reviews, profile, export, account deletion, social account linking, and token management are website-only."
 servers:
     - url: /api/v1
 security:
@@ -1320,7 +1320,7 @@ paths:
                                       status: reading
                                       started_at: '2026-09-14T00:00:00+00:00'
                                       completed_at: null
-                                      personal_notes: 'Stopped after the festival chapter.'
+                                      public_notes: 'Stopped after the festival chapter.'
                                       is_receiving_updates: true
                                 links:
                                     first: 'https://fvn.li/api/v1/me/tracked-games?page=1'
@@ -1393,7 +1393,7 @@ paths:
                                     status: reading
                                     started_at: '2026-09-14T00:00:00+00:00'
                                     completed_at: null
-                                    personal_notes: 'Stopped after the festival chapter.'
+                                    public_notes: 'Stopped after the festival chapter.'
                                     is_receiving_updates: true
                 '401':
                     $ref: '#/components/responses/Unauthorized'
@@ -1442,10 +1442,11 @@ paths:
                                         - string
                                         - 'null'
                                     format: date
-                                personal_notes:
+                                public_notes:
                                     type:
                                         - string
                                         - 'null'
+                                    description: 'Shown to anyone who can see a public list containing this game.'
                                     maxLength: 1000
                                 is_receiving_updates:
                                     type: boolean
@@ -1454,7 +1455,7 @@ paths:
                             is_receiving_updates: true
                             game_version_id: 4156
                             started_at: '2026-09-14'
-                            personal_notes: 'Stopped after the festival chapter.'
+                            public_notes: 'Stopped after the festival chapter.'
             responses:
                 '200':
                     description: Updated
@@ -1491,7 +1492,7 @@ paths:
                                     status: reading
                                     started_at: '2026-09-14T00:00:00+00:00'
                                     completed_at: null
-                                    personal_notes: 'Stopped after the festival chapter.'
+                                    public_notes: 'Stopped after the festival chapter.'
                                     is_receiving_updates: true
                 '401':
                     $ref: '#/components/responses/Unauthorized'
@@ -1556,6 +1557,7 @@ paths:
                                 preferred_languages:
                                     type: array
                                     uniqueItems: true
+                                    maxItems: 50
                                     items:
                                         type: string
                                         minLength: 3
@@ -1564,6 +1566,7 @@ paths:
                                 excluded_tag_ids:
                                     type: array
                                     uniqueItems: true
+                                    maxItems: 200
                                     items:
                                         type: integer
                         example:
@@ -2191,7 +2194,7 @@ components:
                 - status
                 - started_at
                 - completed_at
-                - personal_notes
+                - public_notes
                 - is_receiving_updates
             properties:
                 game_id:
@@ -2221,10 +2224,11 @@ components:
                         - string
                         - 'null'
                     format: date-time
-                personal_notes:
+                public_notes:
                     type:
                         - string
                         - 'null'
+                    description: 'Shown to anyone who can see a public list containing this game.'
                 is_receiving_updates:
                     type: boolean
         SearchPreferences:

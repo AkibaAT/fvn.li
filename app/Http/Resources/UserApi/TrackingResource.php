@@ -18,7 +18,7 @@ class TrackingResource extends JsonResource
             'status' => $this->status,
             'started_at' => $this->started_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
-            'personal_notes' => $this->personal_notes,
+            'public_notes' => $this->personal_notes,
             'is_receiving_updates' => $this->is_receiving_updates,
         ];
     }

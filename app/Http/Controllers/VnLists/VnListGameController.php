@@ -91,7 +91,7 @@ class VnListGameController extends Controller
             'success' => true,
             'message' => "Game added to {$vnList->name} successfully.",
             'action' => 'added',
-            'entry' => $entry->load('game'),
+            'entry' => $entry,
         ]);
     }
 
@@ -130,7 +130,7 @@ class VnListGameController extends Controller
             'success' => true,
             'message' => "Game added to {$vnList->name} successfully.",
             'action' => 'added',
-            'entry' => $entry->load('game'),
+            'entry' => $entry,
         ]);
     }
 

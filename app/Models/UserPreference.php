@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserPreference extends Model
 {
+    public const int MAX_PREFERRED_LANGUAGES = 50;
+
+    public const int MAX_EXCLUDED_TAGS = 200;
+
     protected $fillable = [
         'user_id',
         'preferred_languages',

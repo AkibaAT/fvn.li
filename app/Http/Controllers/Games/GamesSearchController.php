@@ -174,7 +174,7 @@ class GamesSearchController extends Controller
     public function searchGames(Request $request): JsonResponse
     {
         $query = Game::query()
-            ->select(['games.*'])
+            ->select(['id', 'name', 'slug', 'thumb_url'])
             ->fromItchio()
             ->publicContent()
             ->listed();
@@ -187,9 +187,9 @@ class GamesSearchController extends Controller
                 ->orWhereRaw('games.custom_tags::text ilike ?', [$searchTerm]));
         }
 
-        $games = $query->limit(10)->get(['id', 'name', 'slug', 'thumb_url']);
+        $games = $query->limit(10)->get();
 
-        return response()->json($games);
+        return response()->json($games->map->only(['id', 'name', 'slug', 'thumb_url']));
     }
 
     /**

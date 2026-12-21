@@ -48,7 +48,7 @@ class GamesReviewController extends Controller
             $rating->previous_ratings_count = $rating->rater_id !== null ? (int) ($previousCounts[$rating->rater_id] ?? 0) : 0;
             $rating->assignAuthorUser();
 
-            return $rating;
+            return $rating->makeHidden('external_metadata');
         });
 
         $availableRatings = $game->ratings()
