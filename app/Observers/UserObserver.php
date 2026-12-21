@@ -27,8 +27,7 @@ class UserObserver
             app(VnListCacheService::class)->clearPublicListsCache();
             RatingStatsCacheService::clear();
             GamePageCacheService::invalidateMany(Rating::query()
-                ->where('user_id', $user->id)
-                ->orWhereHas('rater', fn ($rater) => $rater->where('user_id', $user->id))
+                ->authoredBy($user->id)
                 ->distinct()
                 ->pluck('game_id'));
         }
