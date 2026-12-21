@@ -158,7 +158,7 @@ it('normalizes public list discovery filters to bounded safe values', function (
         ->and($props['sort'])->toBe('default')
         ->and($props['filterGame'])->toBeNull()
         ->and($props['lists']['current_page'])->toBe(1)
-        ->and($props['lists']['per_page'])->toBe(24);
+        ->and($props['lists']['per_page'])->toBe(32);
 });
 
 it('does not let malformed public list page values poison another page cache entry', function () {

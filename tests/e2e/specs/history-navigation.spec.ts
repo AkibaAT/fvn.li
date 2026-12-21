@@ -137,7 +137,7 @@ for (const scope of ['ratings', 'rater']) {
 
 test('game pagination and sort changes restore their controls and results', async ({ page }) => {
     // Pin the page size so the fixture search spans multiple pages regardless of the default.
-    await page.goto(`/games?noDefaults=1&perPage=12&search=${encodeURIComponent(fixture.gameSearch)}`);
+    await page.goto(`/games?noDefaults=1&perPage=8&search=${encodeURIComponent(fixture.gameSearch)}`);
     await page.getByRole('link', { name: 'Go to page 2', exact: true }).click();
     await expect(page.getByLabel('Select page number')).toHaveValue('2');
     const sort = page.getByLabel('Sort by', { exact: true });

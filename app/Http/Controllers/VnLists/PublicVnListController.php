@@ -19,7 +19,7 @@ class PublicVnListController extends Controller
 {
     private const int PUBLIC_LISTS_DEFAULT_PER_PAGE = 8;
 
-    private const int PUBLIC_LISTS_MAX_PER_PAGE = 24;
+    private const int PUBLIC_LISTS_MAX_PER_PAGE = 32;
 
     private const int PUBLIC_LISTS_MAX_SEARCH_LENGTH = 80;
 

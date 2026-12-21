@@ -122,13 +122,13 @@ it('renders the game index with meilisearch filters, defaults, ignored games, an
                     && $filters['is_paid'] === false
                     && $filters['has_demo'] === true
                     && $filters['is_on_sale'] === true),
-                12,
+                16,
                 1,
                 'rating_score',
                 'asc',
                 [$ignoredGame->id]
             )
-            ->andReturn(paginatorForGames([$includedGame], 1, 12, 1));
+            ->andReturn(paginatorForGames([$includedGame], 1, 16, 1));
     });
 
     $response = $this->actingAs($user)->get(route('games.index', [
@@ -146,7 +146,7 @@ it('renders the game index with meilisearch filters, defaults, ignored games, an
         'showSale' => '1',
         'sort' => 'rating_score',
         'direction' => 'asc',
-        'perPage' => 12,
+        'perPage' => 16,
     ]));
 
     $response->assertOk();
@@ -179,12 +179,12 @@ it('resets an out of range meilisearch page back to page one', function () {
     $this->mock(MeilisearchService::class, function (MockInterface $mock) use ($game) {
         $mock->shouldReceive('searchGames')
             ->once()
-            ->with('*', Mockery::type('array'), 12, 5, 'first_visible_at', 'desc', [])
-            ->andReturn(paginatorForGames([], 1, 12, 5));
+            ->with('*', Mockery::type('array'), 8, 5, 'first_visible_at', 'desc', [])
+            ->andReturn(paginatorForGames([], 1, 8, 5));
         $mock->shouldReceive('searchGames')
             ->once()
-            ->with('*', Mockery::type('array'), 12, 1, 'first_visible_at', 'desc', [])
-            ->andReturn(paginatorForGames([$game], 1, 12, 1));
+            ->with('*', Mockery::type('array'), 8, 1, 'first_visible_at', 'desc', [])
+            ->andReturn(paginatorForGames([$game], 1, 8, 1));
     });
 
     $response = $this->get(route('games.index', ['page' => 5]));
@@ -208,10 +208,14 @@ it('snaps an unsupported per-page value to the default page size', function (int
 
     expect($props['currentFilters']['perPage'])->toBe($expected);
 })->with([
-    'supported' => [24, 24],
-    'below the options' => [8, 12],
-    'above the options' => [96, 12],
-    'not a number' => ['many', 12],
+    'option 8' => [8, 8],
+    'option 16' => [16, 16],
+    'option 24' => [24, 24],
+    'option 32' => [32, 32],
+    'below the options' => [4, 8],
+    'between options' => [12, 8],
+    'above the options' => [96, 8],
+    'not a number' => ['many', 8],
 ]);
 
 it('fails the games index when meilisearch fails', function () {

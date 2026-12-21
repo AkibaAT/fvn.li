@@ -23,9 +23,9 @@ use Inertia\Response;
 
 class GamesSearchController extends Controller
 {
-    private const PER_PAGE_OPTIONS = [12, 24, 48];
+    private const PER_PAGE_OPTIONS = [8, 16, 24, 32];
 
-    private const DEFAULT_PER_PAGE = 12;
+    private const DEFAULT_PER_PAGE = 8;
 
     public function __construct(
         private readonly GamesSearchResultHydrator $hydrator,
