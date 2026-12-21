@@ -5,7 +5,7 @@ x-db: &db
 x-flaresolverr: &flaresolverr
   image: flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
 x-meilisearch: &meilisearch
-  image: getmeili/meilisearch:v1.59@sha256:159db8c7967f7443f7f4b73fe0382e31cbdc27727641d9867d246c71685ad0e5
+  image: getmeili/meilisearch:v1.60@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
 x-redis: &redis
   image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
 x-denkit-stash: &denkit-stash
