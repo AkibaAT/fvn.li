@@ -11,6 +11,38 @@ use Exception;
 
 class GameJamDetailsParser
 {
+    public function extractName(GameJam $gameJam, HTMLDocument $doc): void
+    {
+        $titleHeader = $doc->querySelector('.jam_title_header');
+        if ($titleHeader) {
+            $name = $this->normalizeName($titleHeader->textContent);
+            if ($name !== null) {
+                $gameJam->name = $name;
+
+                return;
+            }
+        }
+
+        $ogTitle = $doc->querySelector('meta[property="og:title"]');
+        if ($ogTitle) {
+            $name = $this->normalizeName((string) $ogTitle->getAttribute('content'));
+            if ($name !== null) {
+                $gameJam->name = $name;
+
+                return;
+            }
+        }
+
+        $titleElement = $doc->querySelector('title');
+        if ($titleElement) {
+            $rawTitle = preg_replace('/\s*-\s*itch\.io$/i', '', trim($titleElement->textContent));
+            $name = $this->normalizeName((string) $rawTitle);
+            if ($name !== null && strcasecmp($name, 'itch.io') !== 0) {
+                $gameJam->name = $name;
+            }
+        }
+    }
+
     public function extractDates(GameJam $gameJam, HTMLDocument $doc): void
     {
         $divs = $doc->querySelectorAll('div');
@@ -168,5 +200,12 @@ class GameJamDetailsParser
 
             return null;
         }
+    }
+
+    private function normalizeName(string $value): ?string
+    {
+        $normalized = trim((string) preg_replace('/\s+/', ' ', $value));
+
+        return $normalized !== '' ? $normalized : null;
     }
 }

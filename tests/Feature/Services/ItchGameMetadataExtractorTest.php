@@ -205,7 +205,7 @@ HTML, $cssProcessor);
     expect($game->custom_css)->toBeNull();
 });
 
-it('extracts game jam associations from explicit and fallback itch links without duplicates', function () {
+it('extracts game jam associations from explicit and submission itch links without duplicates', function () {
     $extractor = new ItchGameMetadataExtractor;
     $game = Game::factory()->make(['pendingGameJamId' => []]);
 
@@ -225,17 +225,64 @@ HTML));
 
     expect($game->pendingGameJamId)->toBe([$jam->id]);
 
-    $fallback = Game::factory()->make(['pendingGameJamId' => []]);
-    $extractor->extractGameJamInfo($fallback, itchMetadataDocument(<<<'HTML'
-<title>Fallback Jam - itch.io</title>
-<a href="https://itch.io/jam/fallback-jam">Jam page</a>
+    $multiJamGame = Game::factory()->make(['pendingGameJamId' => []]);
+    $extractor->extractGameJamInfo($multiJamGame, itchMetadataDocument(<<<'HTML'
+<title>Dead Ringer by Drowsy Drake - itch.io</title>
+<ul class="user_tools">
+    <li class="jam_entry"><a href="https://itch.io/jam/spooktober-2025/rate/3893926">Submission to Spooktober 7th Annual Visual Novel Jam</a></li>
+    <li class="jam_entry"><a href="https://itch.io/jam/power-of-pride-bundle-2026/rate/3893926">Submission to The Power of Pride Bundle 2026 Submissions</a></li>
+</ul>
+<table>
+    <tr><td><a href="https://itch.io/jam/spooktober-2025/rate/3893926">Spooktober 7th Annual Visual Novel Jam</a></td></tr>
+</table>
 HTML));
 
-    $fallbackJam = GameJam::where('url', 'https://itch.io/jam/fallback-jam')->first();
+    $spooktober = GameJam::where('url', 'https://itch.io/jam/spooktober-2025')->first();
+    $prideBundle = GameJam::where('url', 'https://itch.io/jam/power-of-pride-bundle-2026')->first();
 
-    expect($fallbackJam)->not->toBeNull()
-        ->and($fallbackJam->name)->toBe('Fallback Jam')
-        ->and($fallback->pendingGameJamId)->toBe([$fallbackJam->id]);
+    expect($spooktober)->not->toBeNull()
+        ->and($spooktober->name)->toBe('Spooktober 7th Annual Visual Novel Jam')
+        ->and($prideBundle)->not->toBeNull()
+        ->and($prideBundle->name)->toBe('The Power of Pride Bundle 2026 Submissions')
+        ->and($multiJamGame->pendingGameJamId)->toBe([$spooktober->id, $prideBundle->id]);
+
+    $rateOnlyGame = Game::factory()->make(['pendingGameJamId' => []]);
+    $extractor->extractGameJamInfo($rateOnlyGame, itchMetadataDocument(<<<'HTML'
+<title>My Game by Author - itch.io</title>
+<table>
+    <tr><td><a href="https://itch.io/jam/strawberry-jam-10/rate/999">Jam page</a></td></tr>
+</table>
+HTML));
+
+    $rateOnlyJam = GameJam::where('url', 'https://itch.io/jam/strawberry-jam-10')->first();
+
+    expect($rateOnlyJam)->not->toBeNull()
+        ->and($rateOnlyJam->name)->toBe('Strawberry Jam 10')
+        ->and($rateOnlyGame->pendingGameJamId)->toBe([$rateOnlyJam->id]);
+});
+
+it('ignores jam links in descriptions, comments, and generic banners', function () {
+    $extractor = new ItchGameMetadataExtractor;
+    $game = Game::factory()->make(['pendingGameJamId' => []]);
+
+    $extractor->extractGameJamInfo($game, itchMetadataDocument(<<<'HTML'
+<title>IDUNN. by Polar Cake - itch.io</title>
+<div class="jam_banner"><a href="https://itch.io/jam/wowcube-game-jam">WOWCube Game JAM</a></div>
+<a href="https://itch.io/jam/wowcube-game-jam">Promo jam link</a>
+<div class="formatted_description user_formatted">
+    <p>Made for <a href="https://itch.io/jam/may-wolf-2024/entries">May Wolf</a></p>
+    <p><a href="https://itch.io/jam/desc-rate-jam/rate/123">Submission to Desc Jam</a></p>
+</div>
+<div class="community_post">
+    <div class="post_body">
+        <a href="https://itch.io/jam/game-updater">Free updater</a>
+        <a href="https://itch.io/jam/spam-jam/rate/999">Submission to Spam Jam</a>
+    </div>
+</div>
+HTML));
+
+    expect($game->pendingGameJamId)->toBe([])
+        ->and(GameJam::count())->toBe(0);
 });
 
 it('discards non itch game jam links from imported pages', function () {

@@ -49,12 +49,15 @@ class GameJamScrapeService
             $html = $response->getBody()->getContents();
             $doc = HTMLDocument::createFromString($html, LIBXML_NOERROR);
 
+            $detailsParser = app(GameJamDetailsParser::class);
+            $detailsParser->extractName($gameJam, $doc);
+
             $descriptionElement = $doc->querySelector('.formatted_description');
             if ($descriptionElement) {
                 $gameJam->description = app(HtmlSanitizerService::class)->sanitizeDescription($descriptionElement->innerHTML);
             }
 
-            app(GameJamDetailsParser::class)->extractDates($gameJam, $doc);
+            $detailsParser->extractDates($gameJam, $doc);
 
             $hostElement = $doc->querySelector('.jam_host_header a, .host_header a');
             if ($hostElement) {
@@ -63,7 +66,7 @@ class GameJamScrapeService
 
             // If we couldn't find submission count in the stats, try to find it elsewhere
             if (! $gameJam->submission_count) {
-                app(GameJamDetailsParser::class)->extractSubmissionCount($gameJam, $doc);
+                $detailsParser->extractSubmissionCount($gameJam, $doc);
             }
 
             $gameJam->save();

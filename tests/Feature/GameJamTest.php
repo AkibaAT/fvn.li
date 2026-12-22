@@ -86,14 +86,20 @@ it('reports game jam timing and duration from dates', function () {
 
 it('fetches and parses game jam details from itch html', function () {
     $jam = GameJam::create([
-        'name' => 'Detail Jam',
+        'name' => 'IDUNN. by Polar Cake',
         'url' => 'https://itch.io/jam/detail-jam',
     ]);
 
     $html = <<<'HTML'
 <!doctype html>
 <html>
+<head>
+    <title>Detail Jam - itch.io</title>
+    <meta property="og:title" content="Detail Jam">
+</head>
 <body>
+    <h1>itch.io</h1>
+    <div class="jam_title_header"><a>Detail Jam</a></div>
     <div class="formatted_description">
         <p>Make something small.</p>
         <script>alert(1)</script>
@@ -118,7 +124,8 @@ HTML;
 
     $jam->refresh();
 
-    expect($jam->description)->toContain('Make something small.')
+    expect($jam->name)->toBe('Detail Jam')
+        ->and($jam->description)->toContain('Make something small.')
         ->and($jam->description)->toContain('https://img.example/jam.png')
         ->and(strtolower($jam->description))->not->toContain('<script')
         ->and(strtolower($jam->description))->not->toContain('onerror')
@@ -126,6 +133,33 @@ HTML;
         ->and($jam->end_date?->format('Y-m-d H:i:s'))->toBe('2026-05-03 18:00:00')
         ->and($jam->host)->toBe('Jam Host')
         ->and($jam->submission_count)->toBe(1234);
+});
+
+it('falls back to og:title and page title when jam title header is absent', function () {
+    $ogJam = GameJam::create([
+        'name' => 'Placeholder Name',
+        'url' => 'https://itch.io/jam/og-jam',
+    ]);
+    $titleJam = GameJam::create([
+        'name' => 'Another Placeholder',
+        'url' => 'https://itch.io/jam/title-jam',
+    ]);
+
+    $client = Mockery::mock(ItchHttpClientService::class);
+    $client->shouldReceive('get')
+        ->once()
+        ->with('https://itch.io/jam/og-jam', ['cookies' => false, 'allow_redirects' => false])
+        ->andReturn(new Response(200, [], '<html><head><meta property="og:title" content="OG Jam Title"><title>Ignored - itch.io</title></head><body></body></html>'));
+    $client->shouldReceive('get')
+        ->once()
+        ->with('https://itch.io/jam/title-jam', ['cookies' => false, 'allow_redirects' => false])
+        ->andReturn(new Response(200, [], '<html><head><title>Title Jam Name - itch.io</title></head><body></body></html>'));
+    $this->app->instance(ItchHttpClientService::class, $client);
+
+    expect($ogJam->fetchDetailsFromUrl())->toBeTrue()
+        ->and($titleJam->fetchDetailsFromUrl())->toBeTrue()
+        ->and($ogJam->refresh()->name)->toBe('OG Jam Title')
+        ->and($titleJam->refresh()->name)->toBe('Title Jam Name');
 });
 
 it('parses ended jam date copy before falling back to date spans', function () {

@@ -172,77 +172,147 @@ class ItchGameMetadataExtractor
 
     public function extractGameJamInfo(Game $game, HTMLDocument $doc): void
     {
-        $jamUrl = null;
-        $jamName = null;
-        $jamSection = $doc->querySelector('.game_jam_info');
-        if ($jamSection) {
-            $jamLink = $jamSection->querySelector('a');
-            if ($jamLink) {
-                $jamUrl = $jamLink->getAttribute('href');
-                $jamName = trim($jamLink->textContent);
-            }
-        }
-        if (! $jamUrl) {
-            $jamLinks = $doc->querySelectorAll('a[href*="/jam/"]');
-            foreach ($jamLinks as $link) {
-                $href = $link->getAttribute('href');
-                $text = trim($link->textContent);
-                if (str_starts_with($text, 'Submission to') || str_contains($href, '/rate/') || str_contains($href, '/jam/')) {
-                    if (str_starts_with($text, 'Submission to')) {
-                        $jamName = str_replace('Submission to ', '', $text);
-                    } else {
-                        $titleElement = $doc->querySelector('title');
-                        if ($titleElement) {
-                            $pageTitle = trim($titleElement->textContent);
-                            $jamName = preg_replace('/ - itch\\.io$/', '', $pageTitle);
-                        } else {
-                            $urlParts = explode('/', $href);
-                            $slug = end($urlParts);
-                            $jamName = str_replace('-', ' ', $slug);
-                            $jamName = ucwords($jamName);
-                        }
-                    }
-                    if (preg_match('|(https?://[^/]+/jam/[^/]+)/rate/|', $href, $matches)) {
-                        $jamUrl = $matches[1];
-                    } elseif (str_starts_with($href, 'http')) {
-                        $jamUrl = $href;
-                    } else {
-                        $jamUrl = 'https://itch.io' . $href;
-                    }
-                    break;
-                }
-            }
-        }
-        if (empty($jamUrl) || empty($jamName)) {
-            return;
-        }
-        try {
-            $safeJamUrl = GameJam::normalizeAndValidateJamUrl($jamUrl);
-            $gameJam = GameJam::findOrCreateFromUrl($safeJamUrl, $jamName);
-        } catch (InvalidArgumentException $e) {
-            Log::warning('Discarded non-itch game jam URL', [
-                'game_id' => $game->id,
-                'game_name' => $game->name,
-                'jam_url' => $jamUrl,
-                'error' => $e->getMessage(),
-            ]);
+        $candidates = [];
+        $seenUrls = [];
 
+        foreach ($doc->querySelectorAll('.game_jam_info a[href*="/jam/"], li.jam_entry a[href*="/jam/"]') as $link) {
+            $this->collectJamCandidate($link, $candidates, $seenUrls);
+        }
+
+        foreach ($doc->querySelectorAll('a[href*="/jam/"]') as $link) {
+            if ($this->isInsideIgnoredJamContainer($link)) {
+                continue;
+            }
+
+            $href = trim((string) $link->getAttribute('href'));
+            $text = trim($link->textContent);
+
+            if (! str_contains($href, '/rate/') && ! str_starts_with($text, 'Submission to ')) {
+                continue;
+            }
+
+            $this->collectJamCandidate($link, $candidates, $seenUrls);
+        }
+
+        if ($candidates === []) {
             return;
         }
 
         $pendingJams = $game->pendingGameJamId ?? [];
-        if (! in_array($gameJam->id, $pendingJams, true)) {
-            $pendingJams[] = $gameJam->id;
-            $game->pendingGameJamId = $pendingJams;
+
+        foreach ($candidates as $candidate) {
+            try {
+                $safeJamUrl = GameJam::normalizeAndValidateJamUrl($candidate['url']);
+                $jamName = $this->resolveJamName($candidate['text'], $safeJamUrl);
+                $gameJam = GameJam::findOrCreateFromUrl($safeJamUrl, $jamName);
+            } catch (InvalidArgumentException $e) {
+                Log::warning('Discarded non-itch game jam URL', [
+                    'game_id' => $game->id,
+                    'game_name' => $game->name,
+                    'jam_url' => $candidate['url'],
+                    'error' => $e->getMessage(),
+                ]);
+
+                continue;
+            }
+
+            if (! in_array($gameJam->id, $pendingJams, true)) {
+                $pendingJams[] = $gameJam->id;
+            }
+
+            Log::info('Found game jam for game', [
+                'game_id' => $game->id,
+                'game_name' => $game->name,
+                'game_exists' => $game->exists,
+                'jam_id' => $gameJam->id,
+                'jam_name' => $gameJam->name,
+                'pending_association' => true,
+            ]);
         }
-        Log::info('Found game jam for game', [
-            'game_id' => $game->id,
-            'game_name' => $game->name,
-            'game_exists' => $game->exists,
-            'jam_id' => $gameJam->id,
-            'jam_name' => $gameJam->name,
-            'pending_association' => true,
-        ]);
+
+        $game->pendingGameJamId = $pendingJams;
+    }
+
+    /**
+     * @param  array<int, array{url: string, text: string}>  $candidates
+     * @param  array<string, bool>  $seenUrls
+     */
+    private function collectJamCandidate(mixed $link, array &$candidates, array &$seenUrls): void
+    {
+        $href = trim((string) $link->getAttribute('href'));
+        if ($href === '') {
+            return;
+        }
+
+        $url = $this->normalizeRawJamHref($href);
+        if (isset($seenUrls[$url])) {
+            return;
+        }
+
+        $seenUrls[$url] = true;
+        $candidates[] = [
+            'url' => $url,
+            'text' => trim($link->textContent),
+        ];
+    }
+
+    private function normalizeRawJamHref(string $href): string
+    {
+        if (preg_match('|(https?://[^/]+/jam/[^/]+)/rate/|', $href, $matches)) {
+            return $matches[1];
+        }
+
+        if (str_starts_with($href, 'http')) {
+            return $href;
+        }
+
+        return 'https://itch.io' . (str_starts_with($href, '/') ? $href : '/' . $href);
+    }
+
+    private function resolveJamName(string $linkText, string $safeJamUrl): string
+    {
+        $cleanText = trim((string) preg_replace('/^Submission to\s+/i', '', $linkText));
+        $cleanText = trim((string) preg_replace('/\s+/', ' ', $cleanText));
+
+        if ($cleanText !== '' && ! in_array(strtolower($cleanText), ['jam', 'jam page', 'view jam', 'view submission', 'submission', 'rate'], true)) {
+            return $cleanText;
+        }
+
+        $path = parse_url($safeJamUrl, PHP_URL_PATH) ?: '';
+        $parts = explode('/', trim($path, '/'));
+        $slug = end($parts) ?: 'unknown-game-jam';
+
+        return ucwords(str_replace('-', ' ', $slug));
+    }
+
+    private function isInsideIgnoredJamContainer(mixed $element): bool
+    {
+        $ignoredClasses = [
+            'formatted_description',
+            'user_formatted',
+            'community_post',
+            'post_body',
+            'comment',
+            'game_comments_widget',
+            'jam_banner',
+            'promo_banner',
+            'header_banner',
+        ];
+
+        $current = $element->parentElement ?? null;
+        while ($current !== null) {
+            $classAttr = (string) $current->getAttribute('class');
+            if ($classAttr !== '') {
+                $classes = preg_split('/\s+/', trim($classAttr)) ?: [];
+                if (array_intersect($classes, $ignoredClasses) !== []) {
+                    return true;
+                }
+            }
+
+            $current = $current->parentElement ?? null;
+        }
+
+        return false;
     }
 
     private function cleanupRemovedScreenshots(Game $game, array $newScreenshots): void
