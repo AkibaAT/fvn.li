@@ -114,13 +114,15 @@ it('searches meilisearch, preserves hit order, and attaches highlighted dialogue
     bindDialogueMeilisearch([
         [
             'text_id' => $text->id,
-            'text_content' => $text->text_content,
-            '_formatted' => ['text_content' => '<mark>Moonlight</mark> reveals the hidden archive clue.'],
+            'language' => 'eng',
+            'text_content' => ['eng' => $text->text_content],
+            '_formatted' => ['text_content' => ['eng' => '<mark>Moonlight</mark> reveals the hidden archive clue.']],
         ],
     ], 1, function (string $term, array $params) use ($game, $version, $character) {
         expect($term)->toBe('"moonlight"')
             ->and($params['limit'])->toBe(5)
             ->and($params['offset'])->toBe(5)
+            ->and($params['locales'])->toBe(['eng'])
             ->and($params['filter'])->toBe("language = 'eng' AND game_id = {$game->id} AND version_ids = {$version->id} AND character_ids = {$character->id}");
     });
 
@@ -155,8 +157,9 @@ it('bounds expanded dialogue rows to the requested page size', function () {
     bindDialogueMeilisearch([
         [
             'text_id' => $text->id,
-            'text_content' => $text->text_content,
-            '_formatted' => ['text_content' => '<mark>Moonlight</mark> reveals the hidden archive clue.'],
+            'language' => 'eng',
+            'text_content' => ['eng' => $text->text_content],
+            '_formatted' => ['text_content' => ['eng' => '<mark>Moonlight</mark> reveals the hidden archive clue.']],
         ],
     ], 1, function (string $term, array $params) use ($game) {
         expect($term)->toBe('moonlight')
@@ -180,7 +183,8 @@ it('hydrates first seen versions with complete timestamps even when the search i
     bindDialogueMeilisearch([
         [
             'text_id' => $text->id,
-            'text_content' => $text->text_content,
+            'language' => 'eng',
+            'text_content' => ['eng' => $text->text_content],
             'first_seen_version_id' => $version->id,
             'first_seen_version' => 'Outdated version name',
             'first_seen_published_at' => '2026-05-03',
@@ -201,7 +205,8 @@ it('omits first seen versions that no longer exist', function () {
     bindDialogueMeilisearch([
         [
             'text_id' => $text->id,
-            'text_content' => $text->text_content,
+            'language' => 'eng',
+            'text_content' => ['eng' => $text->text_content],
             'first_seen_version_id' => 2147483647,
             'first_seen_version' => 'Deleted version',
             'first_seen_published_at' => '2026-05-03',
@@ -229,8 +234,9 @@ it('reapplies character key filters when expanding meilisearch hits', function (
     bindDialogueMeilisearch([
         [
             'text_id' => $text->id,
-            'text_content' => $text->text_content,
-            '_formatted' => ['text_content' => '<mark>Moonlight</mark> reveals the hidden archive clue.'],
+            'language' => 'eng',
+            'text_content' => ['eng' => $text->text_content],
+            '_formatted' => ['text_content' => ['eng' => '<mark>Moonlight</mark> reveals the hidden archive clue.']],
         ],
     ], 1, function (string $term, array $params) use ($game, $character) {
         expect($term)->toBe('moonlight')
@@ -275,7 +281,8 @@ it('applies a zero character identifier instead of treating it as no filter', fu
 
     bindDialogueMeilisearch([], 0, function (string $term, array $params) use ($game) {
         expect($term)->toBe('moonlight')
-            ->and($params['filter'])->toBe("game_id = {$game->id} AND character_ids = 0");
+            ->and($params['filter'])->toBe("game_id = {$game->id} AND character_ids = 0")
+            ->and($params)->not->toHaveKey('locales');
     });
 
     $results = app(DialogueSearchService::class)->search('moonlight', [

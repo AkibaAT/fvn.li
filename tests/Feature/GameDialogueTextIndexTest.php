@@ -119,7 +119,7 @@ it('indexes only the current dialogue version and keeps first seen metadata', fu
         'id' => $sharedTextId . '_' . $game->id . '_eng',
         'text_id' => $sharedTextId,
         'game_id' => $game->id,
-        'text_content' => 'This line survived.',
+        'text_content' => ['eng' => 'This line survived.'],
         'language' => 'eng',
         'version_ids' => [$latestVersionId],
         'character_ids' => [$characterId],

@@ -40,9 +40,11 @@ class DialogueSearchService
         $index = $client->index('game_dialogue_texts');
 
         $filterParts = [];
+        $locale = null;
         if (! empty($language)) {
             $safeLanguage = preg_replace('/[^a-zA-Z0-9]/', '', $language);
             $filterParts[] = "language = '{$safeLanguage}'";
+            $locale = config("scout.meilisearch.dialogue-locales.{$safeLanguage}");
         }
         if (! empty($filters['game_id'])) {
             $filterParts[] = 'game_id = ' . (int) $filters['game_id'];
@@ -72,6 +74,9 @@ class DialogueSearchService
         if (! empty($filterParts)) {
             $searchParams['filter'] = implode(' AND ', $filterParts);
         }
+        if ($locale !== null) {
+            $searchParams['locales'] = [$locale];
+        }
 
         $results = $index->search($actualSearchTerm, $searchParams);
         $hits = $results->getHits();
@@ -79,7 +84,7 @@ class DialogueSearchService
 
         $textIds = collect($hits)->pluck('text_id')->toArray();
         $highlightedTexts = collect($hits)->mapWithKeys(function ($hit) {
-            return [$hit['text_id'] => $hit['_formatted']['text_content'] ?? $hit['text_content']];
+            return [$hit['text_id'] => $hit['_formatted']['text_content'][$hit['language']] ?? null];
         });
         $versions = GameVersion::whereIn('id', collect($hits)->pluck('first_seen_version_id')->filter()->unique())
             ->get(['id', 'version', 'published_at'])

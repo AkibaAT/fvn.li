@@ -131,7 +131,7 @@ it('exposes dialogue search payloads and searchability metadata', function () {
         'id' => '1_2_eng',
         'text_id' => 1,
         'game_id' => 2,
-        'text_content' => 'Index me',
+        'text_content' => ['eng' => 'Index me'],
         'language' => 'eng',
         'version_ids' => [3],
         'character_ids' => [4],

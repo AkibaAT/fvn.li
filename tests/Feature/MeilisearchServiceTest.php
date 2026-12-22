@@ -109,7 +109,7 @@ function seedMeilisearchLanguage(string $isoCode = 'eng', string $name = 'Englis
         'type' => 'L',
         'ref_name' => $name,
         'part1' => $isoCode === 'eng' ? 'en' : null,
-        'flag_code' => $isoCode === 'eng' ? 'gb' : $isoCode,
+        'flag_code' => $isoCode === 'eng' ? 'gb' : substr($isoCode, 0, 2),
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -330,6 +330,23 @@ test('searches dialogue using the current game dialogue text index', function ()
         ->and($results->items()[0]->id)->toBe($line->id)
         ->and($results->items()[0]->highlighted_text)->toContain('<mark>');
 });
+
+test('searches dialogue with the word rules of its language', function (string $isoCode, string $line, string $term, string $highlight) {
+    seedMeilisearchLanguage($isoCode, $isoCode);
+
+    $game = makeMeilisearchGame();
+    $text = UniqueDialogueText::factory()->create(['text_content' => $line, 'text_hash' => md5($line)]);
+    DialogueLine::factory()->forVersion($game->latestVersion)->create(['iso_code' => $isoCode, 'text_id' => $text->id]);
+    addMeilisearchDocument('game_dialogue_texts', GameDialogueText::getForGame($game->id)->first()->toSearchableArray());
+
+    $results = $this->service->searchDialogue($term, ['language' => $isoCode, 'game_id' => $game->id]);
+
+    expect($results->total())->toBe(1)
+        ->and($results->items()[0]->highlighted_text)->toContain($highlight);
+})->with([
+    'Japanese kanji' => ['jpn', '本当に大丈夫？', '本当', '<mark>本当</mark>'],
+    'German compound' => ['deu', 'Das Badezimmer ist frei.', 'Zimmer', '<mark>zimmer</mark>'],
+]);
 
 test('restricts game search to the supplied game ids', function () {
     $token = 'ids-' . str()->lower(str()->random(8));

@@ -2,6 +2,47 @@
 
 declare(strict_types=1);
 
+// Site languages mapped to Meilisearch tokenizer locales.
+$dialogueLocales = [
+    'ara' => 'ara',
+    'bul' => 'bul',
+    'ces' => 'ces',
+    'cmn' => 'cmn',
+    'dan' => 'dan',
+    'deu' => 'deu',
+    'ell' => 'ell',
+    'eng' => 'eng',
+    'esm' => 'spa',
+    'fas' => 'pes',
+    'fil' => 'tgl',
+    'fin' => 'fin',
+    'fra' => 'fra',
+    'heb' => 'heb',
+    'hin' => 'hin',
+    'hun' => 'hun',
+    'ind' => 'ind',
+    'ita' => 'ita',
+    'jpn' => 'jpn',
+    'kor' => 'kor',
+    'lit' => 'lit',
+    'nld' => 'nld',
+    'nor' => 'nob',
+    'pob' => 'por',
+    'pol' => 'pol',
+    'por' => 'por',
+    'ron' => 'ron',
+    'rus' => 'rus',
+    'slk' => 'slk',
+    'spa' => 'spa',
+    'swe' => 'swe',
+    'tha' => 'tha',
+    'tur' => 'tur',
+    'ukr' => 'ukr',
+    'vie' => 'vie',
+    'yue' => 'cmn',
+    'zho' => 'zho',
+];
+
 return [
 
     /*
@@ -178,6 +219,8 @@ return [
             ],
         ],
 
+        'dialogue-locales' => $dialogueLocales,
+
         'index-settings' => [
             'game_dialogue_texts' => [
                 'filterableAttributes' => [
@@ -201,6 +244,14 @@ return [
                 'searchableAttributes' => [
                     'text_content',
                 ],
+                'localizedAttributes' => array_map(
+                    fn (string $language, string $locale): array => [
+                        'attributePatterns' => ["text_content.{$language}"],
+                        'locales' => [$locale],
+                    ],
+                    array_keys($dialogueLocales),
+                    $dialogueLocales
+                ),
                 'displayedAttributes' => [
                     'id',
                     'text_id',

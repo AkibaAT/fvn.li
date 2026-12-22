@@ -494,7 +494,7 @@ class GameDialogueText extends Model
             'id' => $this->id,
             'text_id' => $this->text_id,
             'game_id' => $this->game_id,
-            'text_content' => $this->text_content,
+            'text_content' => [$this->language => $this->text_content],
             'language' => $this->language,
             'version_ids' => $this->version_ids ?? [],
             'character_ids' => $this->character_ids ?? [],
