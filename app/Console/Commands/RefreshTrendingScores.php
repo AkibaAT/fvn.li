@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Models\ClickStat;
 use App\Models\Game;
+use App\Services\EdgeCache;
 use App\Services\HomePageCacheService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -148,6 +149,10 @@ class RefreshTrendingScores extends Command
                     $refreshedVisibleGames += $games->count();
                     $this->line(sprintf('Queued %d/%d visible games for search refresh.', $refreshedVisibleGames, count($visibleChangedIds)));
                 });
+        }
+
+        if ($visibleChangedIds !== []) {
+            EdgeCache::purge([EdgeCache::GAMES]);
         }
 
         $this->info(sprintf(

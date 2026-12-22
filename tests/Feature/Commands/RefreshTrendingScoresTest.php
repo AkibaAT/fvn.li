@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\ClickStat;
 use App\Models\Game;
+use App\Services\EdgeCache;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -55,6 +56,20 @@ test('it updates only changed trending scores and refreshes visible changed game
     $this->artisan('games:refresh-trending-scores')
         ->expectsOutput('Trending scores are already current.')
         ->assertSuccessful();
+});
+
+test('it purges the edge cached game pages only when a visible score changes', function () {
+    $visible = Game::factory()->create(['is_visible' => true, 'trending_score' => 0]);
+    $hidden = Game::factory()->create(['is_visible' => false, 'trending_score' => 0]);
+    Config::set('services.cloudflare', ['zone_id' => 'zone-1', 'api_token' => 'secret']);
+
+    recordPageView($hidden, '203.0.113.20');
+    $this->artisan('games:refresh-trending-scores')->assertSuccessful();
+    expect(EdgeCache::takePending())->toBe([]);
+
+    recordPageView($visible, '203.0.113.21');
+    $this->artisan('games:refresh-trending-scores')->assertSuccessful();
+    expect(EdgeCache::takePending())->toBe(['games']);
 });
 
 test('it counts a repeat visitor once per day', function () {
