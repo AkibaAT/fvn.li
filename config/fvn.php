@@ -52,6 +52,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public Page Stale-If-Error TTL
+    |--------------------------------------------------------------------------
+    |
+    | Seconds a shared cache (Cloudflare) may serve an expired public page
+    | when the origin returns a 5xx gateway error. Zero omits the directive.
+    |
+    */
+
+    'public_page_stale_if_error_ttl' => (int) env('PUBLIC_PAGE_STALE_IF_ERROR_TTL', 604800),
+
+    /*
+    |--------------------------------------------------------------------------
     | Game Page Cache TTL
     |--------------------------------------------------------------------------
     |

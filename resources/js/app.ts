@@ -4,6 +4,7 @@ import { createInertiaApp } from '@inertiajs/svelte';
 import { hydrate, mount } from 'svelte';
 import { initializeAppearance } from '@/hooks/use-appearance.svelte';
 import AppFrame from '@/layouts/AppFrame.svelte';
+import { installOfflineNavigationFallback } from '@/utils/offline-navigation-fallback';
 import { trackPreviousUrl } from '@/utils/page-view';
 import { revealInlineSpoiler } from '@/utils/review-spoilers';
 import { installZiggyGlobals } from '@/utils/ziggy';
@@ -50,6 +51,7 @@ createInertiaApp({
 
 initializeAppearance();
 trackPreviousUrl();
+installOfflineNavigationFallback();
 
 document.addEventListener('click', (event) => {
     if (revealInlineSpoiler(event.target)) event.preventDefault();

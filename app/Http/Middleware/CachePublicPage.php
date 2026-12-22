@@ -78,7 +78,14 @@ class CachePublicPage
             }
         }
 
-        $response->headers->set('Cache-Control', "public, max-age=0, s-maxage={$ttl}");
+        $cacheControl = "public, max-age=0, s-maxage={$ttl}";
+        $staleIfErrorTtl = (int) config('fvn.public_page_stale_if_error_ttl', 0);
+
+        if ($staleIfErrorTtl > 0) {
+            $cacheControl .= ", stale-if-error={$staleIfErrorTtl}";
+        }
+
+        $response->headers->set('Cache-Control', $cacheControl);
         $response->setEtag(hash('xxh128', $response->getContent()));
         $response->isNotModified($request);
 

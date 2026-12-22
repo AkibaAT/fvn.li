@@ -14,9 +14,20 @@ test('public pages are shared-cacheable and cookie-free for visitors without sta
 
     $response->assertOk();
 
-    expect($response->headers->get('Cache-Control'))->toContain('public')->toContain('s-maxage=300')
+    expect($response->headers->get('Cache-Control'))
+        ->toContain('public')
+        ->toContain('s-maxage=300')
+        ->toContain('stale-if-error=604800')
         ->and($response->headers->getCookies())->toBe([])
         ->and($response->headers->get('ETag'))->not->toBeNull();
+});
+
+test('a zero stale-if-error ttl omits the stale-if-error directive', function () {
+    config(['fvn.public_page_stale_if_error_ttl' => 0]);
+
+    expect($this->get('/feed/new')->headers->get('Cache-Control'))
+        ->toContain('s-maxage=300')
+        ->not->toContain('stale-if-error');
 });
 
 test('public pages answer a matching validator with 304', function () {
