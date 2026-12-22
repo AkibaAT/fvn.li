@@ -8,17 +8,16 @@ use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Laravel\Sanctum\Exceptions\MissingAbilityException;
-use Laravel\Sanctum\TransientToken;
+use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
 class RequireSanctumTokenAbility
 {
     public function handle(Request $request, Closure $next, string ...$abilities): Response
     {
-        $user = $request->user();
-        $token = $user?->currentAccessToken();
+        $token = $request->user()?->currentAccessToken();
 
-        if (! $user || ! $token || $token instanceof TransientToken) {
+        if (! $token instanceof PersonalAccessToken) {
             throw new AuthenticationException;
         }
 
