@@ -5,6 +5,7 @@
 /build/
 /itchbot
 /node_modules
+/prototypes/
 /public/assets/tinymce
 /public/build
 /public/css/filament
