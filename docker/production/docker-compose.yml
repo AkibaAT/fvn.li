@@ -16,6 +16,7 @@ x-rustfs: &rustfs
 services:
   app:
     <<: *fvnli
+    init: true
     restart: unless-stopped
     depends_on:
       db:
@@ -90,6 +91,7 @@ services:
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.entrypoints=https"
   stats-runner:
     <<: *fvnli
+    init: true
     restart: unless-stopped
     working_dir: /app/public
     entrypoint:

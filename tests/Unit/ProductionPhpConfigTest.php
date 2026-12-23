@@ -99,6 +99,13 @@ test('frankenphp web override remains bounded separately from global cli config'
         ->and($caddyfile)->toContain('max_input_time 60');
 });
 
+test('production php containers enable docker init to reap orphaned processes', function () {
+    $services = Yaml::parseFile(base_path('docker/production/docker-compose.yml'))['services'];
+
+    expect($services['app']['init'] ?? null)->toBeTrue()
+        ->and($services['stats-runner']['init'] ?? null)->toBeTrue();
+});
+
 test('browser images match the Playwright client', function () {
     $package = json_decode(file_get_contents(base_path('package.json')), true, flags: JSON_THROW_ON_ERROR);
     $socialPackage = json_decode(file_get_contents(base_path('docker/social-images/package.json')), true, flags: JSON_THROW_ON_ERROR);
