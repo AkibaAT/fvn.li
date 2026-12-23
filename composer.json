@@ -133,6 +133,11 @@
             "cweagans/composer-patches": true,
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-fzw3-cjhk-3239": "Transitive dependency of filament/actions (^4.23); patched only in openspout 5.16.1+ and neither Filament nor this app uses OpenSpout ODS/XLSX readers."
+            }
         }
     },
     "minimum-stability": "stable",
