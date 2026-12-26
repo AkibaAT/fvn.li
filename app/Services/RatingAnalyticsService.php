@@ -44,15 +44,18 @@ class RatingAnalyticsService
         $cells = $query
             ->groupBy('ratings.rating', 'ratings.is_reviewed', 'ratings.source_platform')
             ->select(['ratings.rating', 'ratings.is_reviewed', 'ratings.source_platform'])
-            ->selectRaw('COUNT(*) as count, MIN(ratings.published_at) as first_at, MAX(ratings.published_at) as last_at')
+            ->selectRaw('COUNT(*) as count')
+            // Only listed-game statistics display dates. Keep the all-game
+            // counts covered by ratings_visible_counts_index.
+            ->when($visibleGamesOnly, fn ($query) => $query->selectRaw('MIN(ratings.published_at) as first_at, MAX(ratings.published_at) as last_at'))
             ->get()
             ->map(fn ($row): array => [
                 'rating' => (int) $row->rating,
                 'is_reviewed' => (bool) $row->is_reviewed,
                 'platform' => $row->source_platform,
                 'count' => (int) $row->count,
-                'first_at' => $row->first_at,
-                'last_at' => $row->last_at,
+                'first_at' => $row->first_at ?? null,
+                'last_at' => $row->last_at ?? null,
             ])
             ->all();
 

@@ -442,6 +442,25 @@ test('game show caches empty similar-game results', function () {
         ->and($show()->json('props.similarGames'))->toBe([]);
 });
 
+test('a failed similar-game lookup can recover while the game page stays cached', function () {
+    config(['fvn.game_page_cache_ttl' => 3600]);
+    $game = Game::factory()->create(['is_visible' => true]);
+    $similar = Game::factory()->create(['name' => 'Recovered', 'is_visible' => true]);
+
+    $recommendations = Mockery::mock(SimilarGamesService::class);
+    $recommendations->shouldReceive('findDeveloperGames')->once()->andReturn(collect());
+    $recommendations->shouldReceive('findSimilarGames')->once()->andThrow(new RuntimeException('Request timed out'));
+    $recommendations->shouldReceive('findSimilarGames')->once()->andReturn(collect([$similar]));
+    app()->instance(SimilarGamesService::class, $recommendations);
+
+    $show = fn () => $this->withHeaders(gameShowInertiaHeaders())->get(route('games.show', $game))->assertOk();
+
+    $show()->assertJsonPath('props.similarGames', []);
+    $show()->assertJsonPath('props.similarGames', []);
+    $this->travel(61)->seconds();
+    $show()->assertJsonPath('props.similarGames.0.name', 'Recovered');
+});
+
 test('game show character count matches modal display name fallback semantics', function () {
     DB::table('iso_639_3_languages')->updateOrInsert(
         ['id' => 'eng'],

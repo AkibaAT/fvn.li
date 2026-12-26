@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Services\FlareSolverrClient;
-use App\Services\FlareSolverrSessionManager;
-use App\Services\ItchAuthService;
 use App\Services\ItchHttpClientFactory;
 use App\Services\ItchHttpClientService;
 use App\Services\ItchUrlSafetyValidator;
@@ -14,7 +11,6 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
-use Illuminate\Support\Facades\Cache;
 
 function itchClientServiceForResponses(array $responses, int $maxRetries = 0, int $baseCooldown = 0): ItchHttpClientService
 {
@@ -25,9 +21,6 @@ function itchClientServiceForResponses(array $responses, int $maxRetries = 0, in
 
     $urlSafetyValidator = Mockery::mock(ItchUrlSafetyValidator::class);
     $urlSafetyValidator->shouldReceive('validate')->byDefault();
-    $urlSafetyValidator->shouldReceive('isApiRequest')
-        ->byDefault()
-        ->andReturnUsing(fn (string $url): bool => parse_url($url, PHP_URL_HOST) === 'api.itch.io');
 
     return new ItchHttpClientService($factory, $urlSafetyValidator, $maxRetries, $baseCooldown);
 }
@@ -96,126 +89,36 @@ it('throws network exceptions that are not retryable rate limits', function () {
         ->toThrow(RequestException::class, 'Network error');
 });
 
-it('uses the authenticated client by default and can invalidate Cloudflare-challenged auth', function () {
-    Cache::put('itch_cookies', ['stale' => true]);
+it('fails on a Cloudflare challenge instead of returning its page', function () {
+    $service = itchClientServiceForResponses([
+        new Response(403, ['cf-mitigated' => 'challenge'], '<title>Just a moment...</title>'),
+    ], maxRetries: 2);
 
-    $staleClient = new Client(['handler' => HandlerStack::create(new MockHandler([
-        new Response(403, ['Server' => 'cloudflare'], 'Checking your browser'),
-    ]))]);
-    $freshClient = new Client(['handler' => HandlerStack::create(new MockHandler([
-        new Response(200, [], 'Fresh auth response'),
-    ]))]);
-
-    $factory = Mockery::mock(ItchHttpClientFactory::class);
-    $factory->shouldReceive('createClient')->andReturn(new Client);
-
-    $authService = Mockery::mock(ItchAuthService::class);
-    $authService->shouldReceive('getClient')->twice()->andReturn($staleClient, $freshClient);
-    app()->instance(ItchAuthService::class, $authService);
-
-    $urlSafetyValidator = Mockery::mock(ItchUrlSafetyValidator::class);
-    $urlSafetyValidator->shouldReceive('validate')->byDefault();
-    $urlSafetyValidator->shouldReceive('isApiRequest')
-        ->byDefault()
-        ->andReturnUsing(fn (string $url): bool => parse_url($url, PHP_URL_HOST) === 'api.itch.io');
-
-    $service = new ItchHttpClientService($factory, $urlSafetyValidator, maxRetries: 0, baseCooldown: 0);
-    $response = $service->get('https://api.itch.io/test');
-
-    expect($response->getStatusCode())->toBe(200)
-        ->and($response->getBody()->getContents())->toBe('Fresh auth response')
-        ->and(Cache::has('itch_cookies'))->toBeFalse();
+    expect(fn () => $service->get('https://creator.itch.io/game', [], true))
+        ->toThrow(RuntimeException::class, 'Cloudflare challenged the request to https://creator.itch.io/game');
 });
 
-it('routes non-API HTML requests through FlareSolverr', function () {
-    $factory = Mockery::mock(ItchHttpClientFactory::class);
-    $factory->shouldReceive('createClient')->andReturn(new Client);
-
-    $flareSolverr = Mockery::mock(FlareSolverrClient::class);
-    $flareSolverr->shouldReceive('ensureSession')->once();
-    $flareSolverr->shouldReceive('request')
-        ->once()
-        ->with('https://creator.itch.io/game', 'GET', [], null, true, null)
-        ->andReturn([
-            'status' => 200,
-            'headers' => ['Content-Type' => 'text/html'],
-            'response' => '<html>ok</html>',
-        ]);
-
-    $sessionManager = Mockery::mock(FlareSolverrSessionManager::class);
-    $sessionManager->shouldReceive('isSessionActive')->once()->andReturnFalse();
-
-    app()->instance(FlareSolverrClient::class, $flareSolverr);
-    app()->instance(FlareSolverrSessionManager::class, $sessionManager);
-
-    $urlSafetyValidator = Mockery::mock(ItchUrlSafetyValidator::class);
-    $urlSafetyValidator->shouldReceive('validate')->with('https://creator.itch.io/game')->once();
-    $urlSafetyValidator->shouldReceive('isApiRequest')->with('https://creator.itch.io/game')->once()->andReturnFalse();
-
-    $service = new ItchHttpClientService($factory, $urlSafetyValidator);
-    $response = $service->get('https://creator.itch.io/game');
-
-    expect($response->getStatusCode())->toBe(200)
-        ->and($response->getBody()->getContents())->toBe('<html>ok</html>');
-});
-
-it('passes the active command FlareSolverr session to HTML requests', function () {
-    $factory = Mockery::mock(ItchHttpClientFactory::class);
-    $factory->shouldReceive('createClient')->andReturn(new Client);
-
-    $flareSolverr = Mockery::mock(FlareSolverrClient::class);
-    $flareSolverr->shouldNotReceive('ensureSession');
-    $flareSolverr->shouldReceive('request')
-        ->once()
-        ->with('https://creator.itch.io/game', 'GET', [], null, true, 'games_refresh')
-        ->andReturn([
-            'status' => 200,
-            'headers' => ['Content-Type' => 'text/html'],
-            'response' => '<html>session ok</html>',
-        ]);
-
-    $sessionManager = Mockery::mock(FlareSolverrSessionManager::class);
-    $sessionManager->shouldReceive('isSessionActive')->once()->andReturnTrue();
-    $sessionManager->shouldReceive('getActiveSessionId')->once()->andReturn('games_refresh');
-
-    app()->instance(FlareSolverrClient::class, $flareSolverr);
-    app()->instance(FlareSolverrSessionManager::class, $sessionManager);
-
-    $urlSafetyValidator = Mockery::mock(ItchUrlSafetyValidator::class);
-    $urlSafetyValidator->shouldReceive('validate')->with('https://creator.itch.io/game')->once();
-    $urlSafetyValidator->shouldReceive('isApiRequest')->with('https://creator.itch.io/game')->once()->andReturnFalse();
-
-    $service = new ItchHttpClientService($factory, $urlSafetyValidator);
-    $response = $service->get('https://creator.itch.io/game');
-
-    expect($response->getStatusCode())->toBe(200)
-        ->and($response->getBody()->getContents())->toBe('<html>session ok</html>');
-});
-
-it('does not route API-like URLs through FlareSolverr', function () {
+it('validates every redirect target', function () {
     $client = new Client(['handler' => HandlerStack::create(new MockHandler([
-        new Response(200, [], '{"api":true}'),
+        new Response(301, ['Location' => 'https://renamed.itch.io/game']),
+        new Response(200, [], 'Renamed game'),
+        new Response(302, ['Location' => 'https://redis/']),
+        new Response(200, [], 'Internal page'),
     ]))]);
-
     $factory = Mockery::mock(ItchHttpClientFactory::class);
     $factory->shouldReceive('createClient')->andReturn($client);
+    $validator = Mockery::mock(ItchUrlSafetyValidator::class);
+    $validator->shouldReceive('validate')->with('https://creator.itch.io/game')->twice();
+    $validator->shouldReceive('validate')->with('https://renamed.itch.io/game')->once();
+    $validator->shouldReceive('validate')->with('https://redis/')->once()->andThrow(new InvalidArgumentException('Untrusted itch.io host: redis'));
+    $service = new ItchHttpClientService($factory, $validator);
 
-    $flareSolverr = Mockery::mock(FlareSolverrClient::class);
-    $flareSolverr->shouldNotReceive('request');
-    app()->instance(FlareSolverrClient::class, $flareSolverr);
-    app()->instance(FlareSolverrSessionManager::class, Mockery::mock(FlareSolverrSessionManager::class));
-
-    $urlSafetyValidator = Mockery::mock(ItchUrlSafetyValidator::class);
-    $urlSafetyValidator->shouldReceive('validate')->with('https://api.itch.io/games')->twice();
-    $urlSafetyValidator->shouldReceive('isApiRequest')->with('https://api.itch.io/games')->once()->andReturnTrue();
-
-    $service = new ItchHttpClientService($factory, $urlSafetyValidator);
-    $response = $service->get('https://api.itch.io/games', [], true);
-
-    expect($response->getStatusCode())->toBe(200);
+    expect((string) $service->get('https://creator.itch.io/game', [], true)->getBody())->toBe('Renamed game')
+        ->and(fn () => $service->get('https://creator.itch.io/game', [], true))
+        ->toThrow(InvalidArgumentException::class, 'Untrusted itch.io host: redis');
 });
 
-it('rejects unsafe URLs before FlareSolverr or direct HTTP can fetch them', function (string $url) {
+it('rejects unsafe URLs before fetching them', function (string $url) {
     $factory = Mockery::mock(ItchHttpClientFactory::class);
     $factory->shouldReceive('createClient')->andReturn(new Client);
 
@@ -224,14 +127,6 @@ it('rejects unsafe URLs before FlareSolverr or direct HTTP can fetch them', func
         ->with($url)
         ->once()
         ->andThrow(new InvalidArgumentException('Unsafe itch URL'));
-    $urlSafetyValidator->shouldNotReceive('isApiRequest');
-
-    $flareSolverr = Mockery::mock(FlareSolverrClient::class);
-    $flareSolverr->shouldNotReceive('request');
-    $flareSolverr->shouldNotReceive('ensureSession');
-
-    app()->instance(FlareSolverrClient::class, $flareSolverr);
-    app()->instance(FlareSolverrSessionManager::class, Mockery::mock(FlareSolverrSessionManager::class));
 
     $service = new ItchHttpClientService($factory, $urlSafetyValidator);
 

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Listeners\FlushOctaneStaticCaches;
-use App\Services\FlareSolverrSessionManager;
 use App\Services\ItchHttpClientService;
 use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Octane\Events\RequestHandled;
@@ -137,7 +136,6 @@ return [
     ],
 
     'flush' => [
-        FlareSolverrSessionManager::class,
         ItchHttpClientService::class,
     ],
 

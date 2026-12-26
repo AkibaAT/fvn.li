@@ -39,8 +39,6 @@ return [
     ],
 
     'itch' => [
-        'username' => env('ITCH_USERNAME'),
-        'password' => env('ITCH_PASSWORD'),
         'free_collection_id' => env('ITCH_FREE_COLLECTION_ID'),
         'paid_collection_id' => env('ITCH_PAID_COLLECTION_ID'),
         'max_retries' => env('ITCH_MAX_RETRIES', 5),
@@ -60,6 +58,7 @@ return [
         // Verifies Discord's signed application webhook events.
         'public_key' => env('DISCORD_PUBLIC_KEY'),
         'bot_token' => env('DISCORD_BOT_TOKEN', env('DISCORD_TOKEN')),
+        'admin_id' => env('DISCORD_ADMIN_ID'),
 
         'allow_gif_avatars' => (bool) env('DISCORD_AVATAR_GIF', true),
         'avatar_default_extension' => env('DISCORD_EXTENSION_DEFAULT', 'webp'),
@@ -122,18 +121,6 @@ return [
         'pids_limit' => (int) env('ARCHIVE_OPTIMIZER_PIDS_LIMIT', 128),
         'tmp_size' => env('ARCHIVE_OPTIMIZER_TMP_SIZE', '512m'),
         'stale_cleanup_seconds' => (int) env('ARCHIVE_OPTIMIZER_STALE_CLEANUP_SECONDS', 7200),
-    ],
-
-    'flaresolverr' => [
-        'url' => env('FLARESOLVERR_URL', 'http://flaresolverr:8191'),
-        'max_timeout' => env('FLARESOLVERR_MAX_TIMEOUT', 60000),
-        'allowed_itch_hosts' => env(
-            'FLARESOLVERR_ALLOWED_ITCH_HOSTS',
-            'itch.io'
-        )
-                |> (fn ($x) => explode(',', $x))
-                |> (fn ($x) => array_map('trim', $x))
-                |> array_filter(...),
     ],
 
     'denkit_stash' => [

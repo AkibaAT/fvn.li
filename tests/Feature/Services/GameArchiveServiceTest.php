@@ -7,8 +7,15 @@ use App\Models\GameVersion;
 use App\Services\DenKitStashPersistenceService;
 use App\Services\GameArchiveService;
 use App\Services\GameStatsService;
+use App\Services\ItchAuthService;
 use App\Services\ItchDownloadUrlResolver;
+use App\Services\ItchHttpClientFactory;
+use App\Services\ItchHttpClientService;
 use App\Support\Stats\ArrayStatsPayload;
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -446,6 +453,37 @@ test('itch file download URLs accept public hosts from the authenticated itch do
             'validateItchFileDownloadUrl',
             ['https://127.0.0.1/internal-metadata', 'https://creator.itch.io/game', 'itch.io file download URL']
         ))->toThrow(RuntimeException::class, 'cannot resolve to a private or reserved IP address');
+});
+
+test('a download that needs the itch download page keeps one cookie session across requests', function () {
+    $history = [];
+    $stack = HandlerStack::create(new MockHandler([
+        new Response(200, [], '{"errors":["invalid key"]}'),
+        new Response(200, ['Set-Cookie' => 'itchio_token=visitor; Path=/; Domain=.itch.io; Secure'], '<meta name="csrf_token" value="page-token">'),
+        new Response(200, [], '{"url":"https://creator.itch.io/game/download/key"}'),
+        new Response(200, [], '<meta name="csrf_token" value="download-token">'),
+        new Response(200, [], '{"url":"https://example.com/game.zip"}'),
+    ]));
+    $stack->push(Middleware::history($history));
+    $client = new Client(['handler' => $stack]);
+    $this->mock(ItchHttpClientFactory::class)->shouldReceive('createClient')->andReturn($client);
+    $this->mock(ItchAuthService::class)->shouldReceive('getClient')->once()->andReturn($client);
+    app()->forgetInstance(ItchHttpClientService::class);
+
+    $request = app(ItchDownloadUrlResolver::class)->resolveRequest('https://creator.itch.io/game', 7, 1);
+    $sent = array_map(fn (array $entry) => $entry['request']->getMethod() . ' ' . $entry['request']->getUri(), $history);
+
+    expect($request['url'])->toBe('https://example.com/game.zip')
+        ->and($sent)->toBe([
+            'POST https://creator.itch.io/game/file/7',
+            'GET https://creator.itch.io/game',
+            'POST https://creator.itch.io/game/download_url',
+            'GET https://creator.itch.io/game/download/key',
+            'POST https://creator.itch.io/game/file/7',
+        ])
+        ->and((string) $history[2]['request']->getBody())->toContain('csrf_token=page-token')
+        ->and((string) $history[4]['request']->getBody())->toContain('csrf_token=download-token')
+        ->and($history[4]['request']->getHeaderLine('Cookie'))->toBe('itchio_token=visitor');
 });
 
 test('itch file download requests pin the validated DNS answer', function () {

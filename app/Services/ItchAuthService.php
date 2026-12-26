@@ -4,48 +4,93 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\ItchSession;
+use App\Services\Discord\DiscordAdminNotifier;
 use Dom\HTMLDocument;
-use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\Cookie\CookieJar;
 use GuzzleHttp\Cookie\SetCookie;
 use GuzzleHttp\Exception\GuzzleException;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class ItchAuthService
 {
-    private const string CACHE_KEY = 'itch_cookies';
+    private const string ALERTED_KEY = 'itch_session.alerted';
+
+    // Covers the dashboard check and both Discord calls.
+    private const int LOCK_SECONDS = 60;
 
     private Client $client;
 
     private CookieJar $cookieJar;
 
-    private FlareSolverrClient $flareSolverr;
-
     public function __construct(
-        private readonly ItchHttpClientFactory $clientFactory,
-        ?FlareSolverrClient $flareSolverr = null
+        ItchHttpClientFactory $clientFactory,
+        private readonly DiscordAdminNotifier $notifier
     ) {
-        $this->cookieJar = $this->clientFactory->createCookieJar();
-        $this->client = $this->clientFactory->createClient($this->cookieJar);
-        $this->flareSolverr = $flareSolverr ?? app(FlareSolverrClient::class);
+        $this->cookieJar = $clientFactory->createCookieJar();
+        $this->client = $clientFactory->createClient($this->cookieJar);
     }
 
     /**
      * Get an authenticated HTTP client for itch.io requests
      *
-     * @throws RuntimeException If authentication fails
-     * @throws GuzzleException
+     * @throws RuntimeException If no signed-in session is available
      */
     public function getClient(): Client
     {
-        if (! $this->ensureAuthenticated()) {
-            throw new RuntimeException('Failed to authenticate with itch.io');
-        }
+        // The feed and ratings commands run concurrently with the same account.
+        $this->withLock(function (): void {
+            $session = ItchSession::query()->first();
+            if (! $session) {
+                throw new RuntimeException('No itch.io session is saved. Run itch:session.');
+            }
+
+            // The HTTP client holds this jar, so it is refilled in place.
+            $this->cookieJar->clear();
+            foreach ($session->cookies as $cookie) {
+                $this->cookieJar->setCookie(new SetCookie($cookie));
+            }
+
+            if (! $this->isSignedIn($this->cookieJar)) {
+                $this->alertExpired();
+
+                throw new RuntimeException('The itch.io session has expired. Run itch:session.');
+            }
+
+            $this->store($session, $this->cookieJar);
+        });
 
         return $this->client;
+    }
+
+    /**
+     * Save a browser's itch.io login for the import jobs
+     *
+     * @param  string  $cookie  Value of the "itchio" cookie
+     *
+     * @throws RuntimeException If itch.io does not accept the cookie
+     */
+    public function replaceSession(string $cookie): void
+    {
+        $this->withLock(function () use ($cookie): void {
+            $jar = new CookieJar;
+            $jar->setCookie(new SetCookie([
+                'Name' => 'itchio',
+                'Value' => $cookie,
+                'Domain' => '.itch.io',
+                'Secure' => true,
+                'HttpOnly' => true,
+            ]));
+
+            if (! $this->isSignedIn($jar)) {
+                throw new RuntimeException('Itch.io did not accept this cookie. The saved session is unchanged.');
+            }
+
+            $this->store(ItchSession::query()->firstOrNew(), $jar);
+        });
     }
 
     /**
@@ -88,166 +133,55 @@ class ItchAuthService
         return $token !== '' ? $token : null;
     }
 
+    private function withLock(callable $callback): void
+    {
+        try {
+            Cache::lock('itch_auth.lock', self::LOCK_SECONDS)->block(self::LOCK_SECONDS, $callback);
+        } catch (LockTimeoutException $e) {
+            throw new RuntimeException('Another itch.io session check is still in progress', previous: $e);
+        }
+    }
+
     /**
-     * Ensure we have a valid authenticated session
-     *
+     * @throws RuntimeException If the response does not settle it
      * @throws GuzzleException
      */
-    private function ensureAuthenticated(): bool
+    private function isSignedIn(CookieJar $cookieJar): bool
     {
-        try {
-            $cookies = Cache::get(self::CACHE_KEY);
-            if ($cookies) {
-                foreach ($cookies as $cookieData) {
-                    $cookie = new SetCookie($cookieData);
-                    $this->cookieJar->setCookie($cookie);
-                }
+        $response = $this->client->get('https://itch.io/dashboard', [
+            'cookies' => $cookieJar,
+            'allow_redirects' => false,
+            'http_errors' => false,
+        ]);
 
-                // Verify session is still valid
-                if ($this->verifySession()) {
-                    return true;
-                }
-
-                Cache::forget(self::CACHE_KEY);
-                $this->cookieJar = $this->clientFactory->createCookieJar();
-            }
-
-            // Perform login
-            if ($this->performLogin()) {
-                // Cache cookies for future use
-                Cache::put(self::CACHE_KEY, $this->cookieJar->toArray(), now()->addWeek());
-
-                return true;
-            }
-
-            return false;
-        } catch (Exception $e) {
-            Log::error('Itch.io authentication error', ['exception' => $e]);
-
-            return false;
-        }
-    }
-
-    /**
-     * Verify if the current session is still valid
-     * Uses regular HTTP client with cached cookies (fast)
-     */
-    private function verifySession(): bool
-    {
-        try {
-            $response = $this->flareSolverr->request(
-                'https://itch.io/dashboard',
-                'GET',
-                [],
-                $this->cookieJar
-            );
-
-            if ($response['status'] !== 200) {
-                return false;
-            }
-
-            // FlareSolverr follows redirects, so an expired session lands on
-            // the login page with a 200. Only reaching the dashboard itself
-            // (no redirect to /login, no login form) proves the session.
-            $finalUrl = (string) ($response['url'] ?? '');
-            if ($finalUrl !== '' && str_contains($finalUrl, '/login')) {
-                Log::info('Session verification failed: redirected to login page');
-
-                return false;
-            }
-
-            if (str_contains((string) ($response['response'] ?? ''), 'login_form_widget')) {
-                Log::info('Session verification failed: login form rendered');
-
-                return false;
-            }
-
+        $status = $response->getStatusCode();
+        if ($status === 200) {
             return true;
-        } catch (Exception $e) {
-            Log::warning('Session verification failed', ['error' => $e->getMessage()]);
+        }
 
+        if ($status === 302 && parse_url($response->getHeaderLine('Location'), PHP_URL_PATH) === '/login') {
             return false;
         }
+
+        throw new RuntimeException("Could not check the itch.io session: dashboard returned HTTP {$status}");
     }
 
-    /**
-     * Perform login to itch.io
-     * Uses FlareSolverr ONLY to get past Cloudflare and obtain cookies
-     * After that, regular HTTP client is used with those cookies
-     */
-    private function performLogin(): bool
+    private function store(ItchSession $session, CookieJar $cookieJar): void
     {
-        try {
-            $html = $this->getLoginPageHtml();
-            $formData = $this->getLoginFormData($html);
-
-            Log::info('Using FlareSolverr to bypass Cloudflare and login to itch.io');
-
-            $result = $this->flareSolverr->request(
-                'https://itch.io/login',
-                'POST',
-                $formData,
-                $this->cookieJar
-            );
-
-            if ($result['status'] === 200 || $result['status'] === 302) {
-                Log::info('FlareSolverr login successful, cookies obtained');
-
-                return $this->verifySession();
-            }
-
-            Log::error('Itch.io login failed (FlareSolverr)', [
-                'status' => $result['status'],
-            ]);
-
-            return false;
-        } catch (Exception $e) {
-            Log::error('Login attempt failed', ['exception' => $e]);
-
-            return false;
-        }
+        $session->fill(['cookies' => $cookieJar->toArray()])->save();
+        Cache::forget(self::ALERTED_KEY);
     }
 
-    private function getLoginPageHtml(): string
+    private function alertExpired(): void
     {
-        Log::info('Fetching login page via FlareSolverr to bypass Cloudflare');
-
-        $result = $this->flareSolverr->request(
-            'https://itch.io/login',
-            'GET',
-            [],
-            $this->cookieJar
-        );
-
-        return $result['response'];
-    }
-
-    /**
-     * Extract and prepare login form data from the login page HTML
-     *
-     * @throws RuntimeException If the login form cannot be found or parsed
-     */
-    private function getLoginFormData(string $html): array
-    {
-        $doc = HTMLDocument::createFromString($html, LIBXML_NOERROR);
-
-        $loginForm = $doc->querySelector('div.login_form_widget form.form');
-        if (! $loginForm) {
-            throw new RuntimeException('Could not find login form');
+        // Cached because callers may roll back their database transaction.
+        if (! Cache::add(self::ALERTED_KEY, true, now()->addWeek())) {
+            return;
         }
 
-        $formData = [];
-        foreach ($loginForm->querySelectorAll('input') as $input) {
-            $name = $input->getAttribute('name');
-            $value = $input->getAttribute('value');
-            if ($name) {
-                $formData[$name] = $value;
-            }
+        $sent = $this->notifier->send('The itch.io session for ' . config('app.url') . ' has expired. Imports are stopped until you save a new one with `php artisan itch:session`.');
+        if (! $sent) {
+            Cache::forget(self::ALERTED_KEY);
         }
-
-        $formData['username'] = config('services.itch.username');
-        $formData['password'] = config('services.itch.password');
-
-        return $formData;
     }
 }

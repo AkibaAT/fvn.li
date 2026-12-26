@@ -13,7 +13,7 @@ class ItchUrlSafetyValidator
     /**
      * @var list<string>
      */
-    private const array DEFAULT_ALLOWED_HOSTS = [
+    private const array ALLOWED_HOSTS = [
         'itch.io',
     ];
 
@@ -39,38 +39,15 @@ class ItchUrlSafetyValidator
         $this->assertHostDoesNotResolveToPrivateAddress($host);
     }
 
-    public function isApiRequest(string $url): bool
-    {
-        $host = $this->normalizeHost(Uri::parse($url)?->getHost() ?? '');
-
-        return $host === 'api.itch.io';
-    }
-
     private function isAllowedHost(string $host): bool
     {
-        foreach ($this->allowedHosts() as $allowedHost) {
+        foreach (self::ALLOWED_HOSTS as $allowedHost) {
             if ($host === $allowedHost || str_ends_with($host, ".{$allowedHost}")) {
                 return true;
             }
         }
 
         return false;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function allowedHosts(): array
-    {
-        $configuredHosts = config('services.flaresolverr.allowed_itch_hosts');
-        if (! is_array($configuredHosts) || $configuredHosts === []) {
-            return self::DEFAULT_ALLOWED_HOSTS;
-        }
-
-        return array_values(array_unique(array_filter(array_map(
-            fn (mixed $host): string => $this->normalizeHost((string) $host),
-            $configuredHosts,
-        ))));
     }
 
     private function assertHostDoesNotResolveToPrivateAddress(string $host): void

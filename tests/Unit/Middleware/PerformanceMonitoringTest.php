@@ -62,9 +62,18 @@ it('logs slow requests without their query string', function () {
     config(['performance.slow_request_threshold' => -1]);
     Log::spy();
 
-    (new PerformanceMonitoring)->handle(Request::create('/auth/itchio/callback?code=secret-code'), fn () => response('OK'));
+    (new PerformanceMonitoring)->handle(Request::create('/auth/itchio/callback?code=secret-code'), function (Request $request) {
+        $request->attributes->set('ssr_time_ms', 35.25);
+        PerformanceMonitoring::recordQuery(10.25);
+        PerformanceMonitoring::recordQuery(5.5);
+
+        return response('OK');
+    });
 
     Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context = []) => $message === 'Slow request detected'
         && $context['path'] === 'auth/itchio/callback'
+        && $context['query_count'] === 2
+        && $context['query_time_ms'] === 15.75
+        && $context['ssr_time_ms'] === 35.25
         && ! str_contains((string) json_encode($context), 'secret-code'));
 });

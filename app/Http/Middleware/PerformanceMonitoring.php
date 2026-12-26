@@ -13,31 +13,25 @@ use Throwable;
 
 class PerformanceMonitoring
 {
-    private static bool $queryListenerRegistered = false;
-
     private static int $trackingDepth = 0;
 
     private static int $activeQueryCount = 0;
+
+    private static float $activeQueryTime = 0;
 
     public static function resetState(): void
     {
         self::$trackingDepth = 0;
         self::$activeQueryCount = 0;
+        self::$activeQueryTime = 0;
     }
 
-    private static function ensureQueryListenerRegistered(): void
+    public static function recordQuery(float $milliseconds): void
     {
-        if (self::$queryListenerRegistered) {
-            return;
+        if (self::$trackingDepth > 0) {
+            self::$activeQueryCount++;
+            self::$activeQueryTime += $milliseconds;
         }
-
-        DB::listen(static function (): void {
-            if (self::$trackingDepth > 0) {
-                self::$activeQueryCount++;
-            }
-        });
-
-        self::$queryListenerRegistered = true;
     }
 
     public function handle(Request $request, Closure $next): Response
@@ -48,11 +42,12 @@ class PerformanceMonitoring
 
         $shouldCountQueries = (bool) config('performance.log_queries', true);
         $previousQueryCount = self::$activeQueryCount;
+        $previousQueryTime = self::$activeQueryTime;
 
         if ($shouldCountQueries) {
-            self::ensureQueryListenerRegistered();
             self::$trackingDepth++;
             self::$activeQueryCount = 0;
+            self::$activeQueryTime = 0;
 
             if (DB::logging()) {
                 DB::flushQueryLog();
@@ -86,6 +81,7 @@ class PerformanceMonitoring
             if ($shouldCountQueries) {
                 self::$trackingDepth = max(0, self::$trackingDepth - 1);
                 self::$activeQueryCount = self::$trackingDepth > 0 ? $previousQueryCount + self::$activeQueryCount : 0;
+                self::$activeQueryTime = self::$trackingDepth > 0 ? $previousQueryTime + self::$activeQueryTime : 0;
 
                 if (DB::logging()) {
                     DB::disableQueryLog();
@@ -113,6 +109,8 @@ class PerformanceMonitoring
                 'execution_time_ms' => round($executionTime, 2),
                 'memory_used_mb' => round($memoryUsed / 1024 / 1024, 2),
                 'query_count' => $queryCount,
+                'query_time_ms' => self::$trackingDepth > 0 ? round(self::$activeQueryTime, 2) : null,
+                'ssr_time_ms' => $request->attributes->get('ssr_time_ms'),
                 'method' => $request->method(),
                 'path' => $request->path(),
                 'route' => $request->route()?->getName(),

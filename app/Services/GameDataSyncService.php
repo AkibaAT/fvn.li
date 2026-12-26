@@ -543,6 +543,10 @@ class GameDataSyncService
             return;
         }
 
+        if ($response['status_code'] !== 200) {
+            throw new Exception("Itch.io game page returned HTTP {$response['status_code']}");
+        }
+
         app(ItchGameMetadataRefresher::class)->refresh($game, $response['body'], $originalThumbUrl, $originalScreenshots);
     }
 

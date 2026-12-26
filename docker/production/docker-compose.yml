@@ -2,8 +2,6 @@ x-fvnli: &fvnli
   image: ${DOCKER_IMAGE}
 x-db: &db
   image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
-x-flaresolverr: &flaresolverr
-  image: flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
 x-meilisearch: &meilisearch
   image: getmeili/meilisearch:v1.60@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
 x-redis: &redis
@@ -25,8 +23,6 @@ services:
         condition: service_healthy
       meilisearch:
         condition: service_healthy
-      flaresolverr:
-        condition: service_healthy
       stats-runner:
         condition: service_started
       denkit-stash:
@@ -44,7 +40,6 @@ services:
       - RENPY_ANALYZER_URL=${RENPY_ANALYZER_URL:-http://stats-runner:8080/api/renpy-analyzer/analyze}
       - RENPY_ANALYZER_TOKEN=${RENPY_ANALYZER_TOKEN}
       - RENPY_ANALYZER_TIMEOUT=${RENPY_ANALYZER_TIMEOUT:-900}
-      - FLARESOLVERR_URL=${FLARESOLVERR_URL:-http://flaresolverr:8191}
       - DENKIT_STASH_URL=${DENKIT_STASH_URL:-http://denkit-stash:8081}
       - DENKIT_STASH_USERNAME=${DENKIT_STASH_USERNAME:-fvn-li}
       - DENKIT_STASH_API_KEY=${DENKIT_STASH_API_KEY}
@@ -65,7 +60,6 @@ services:
       fvnli:
         aliases:
           - laravel-app
-      flaresolverr:
       web:
     volumes:
       - app_storage:/app/storage
@@ -335,29 +329,6 @@ services:
           memory: 2GB
         reservations:
           memory: 256MB
-  flaresolverr:
-    <<: *flaresolverr
-    restart: unless-stopped
-    environment:
-      - LOG_LEVEL=${LOG_LEVEL:-info}
-      - LOG_HTML=${LOG_HTML:-false}
-      - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
-      - TZ=UTC
-      - HEADLESS=true
-    healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8191/health" ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    networks:
-      - flaresolverr
-    deploy:
-      resources:
-        limits:
-          memory: 2GB
-        reservations:
-          memory: 512MB
   social-image-generator:
     image: ${DOCKER_IMAGE_SOCIAL_IMAGES}
     restart: "no"
@@ -399,8 +370,6 @@ volumes:
 networks:
   fvnli:
     name: ${COMPOSE_PROJECT_NAME}
-  flaresolverr:
-    name: ${COMPOSE_PROJECT_NAME}_flaresolverr
   web:
     name: web
     external: true

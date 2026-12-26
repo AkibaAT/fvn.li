@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Console\Traits\ManagesFlareSolverrSession;
 use App\Console\Traits\SelectsGames;
 use App\Models\Game;
 use App\Models\GameVersion;
@@ -19,7 +18,6 @@ use Throwable;
 
 class DownloadLatestGameArchive extends Command
 {
-    use ManagesFlareSolverrSession;
     use SelectsGames;
 
     protected $signature = 'games:download-latest
@@ -31,11 +29,6 @@ class DownloadLatestGameArchive extends Command
     protected $description = 'Download and keep the latest processable itch.io file for selected games';
 
     public function handle(GameArchiveService $archiveService, GameVersionArchiveRepositoryService $repository): int
-    {
-        return $this->executeWithFlareSolverrSession(fn () => $this->executeDownload($archiveService, $repository));
-    }
-
-    private function executeDownload(GameArchiveService $archiveService, GameVersionArchiveRepositoryService $repository): int
     {
         if (! $this->validateGameSelectionOptions()) {
             return self::FAILURE;

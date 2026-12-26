@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Middleware\PerformanceMonitoring;
 use App\Models\Character;
 use App\Models\Game;
 use App\Models\GameDialogueText;
@@ -20,8 +21,6 @@ use App\Observers\RatingObserver;
 use App\Observers\TagObserver;
 use App\Observers\UniversalAuditObserver;
 use App\Observers\UserObserver;
-use App\Services\FlareSolverrClient;
-use App\Services\FlareSolverrSessionManager;
 use App\Services\GameArchiveOptimizationService;
 use App\Services\GameArchiveOptimizerDockerRunner;
 use App\Services\GameStatsService;
@@ -31,11 +30,15 @@ use App\Services\ItchHttpClientService;
 use App\Services\ItchIoProvider;
 use App\Services\ItchUrlSafetyValidator;
 use App\Services\LanguageMappingService;
+use App\Services\SimilarGamesService;
 use App\Support\Diagnostics\DiagnosticLogManager;
 use App\Support\FeatureFlags;
 use App\Support\IconVersion;
+use GuzzleHttp\Client as HttpClient;
+use GuzzleHttp\TransferStats;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +47,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
+use Meilisearch\Client as Meilisearch;
 use ReflectionClass;
 use SocialiteProviders\Discord\Provider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
@@ -67,15 +72,13 @@ class AppServiceProvider extends ServiceProvider
             return new LanguageMappingService;
         });
 
-        $this->app->singleton(FlareSolverrClient::class, function () {
-            return new FlareSolverrClient;
-        });
-
-        $this->app->singleton(FlareSolverrSessionManager::class, function ($app) {
-            return new FlareSolverrSessionManager(
-                $app->make(FlareSolverrClient::class)
-            );
-        });
+        // A cold vector model can take seconds to load. Limit only the
+        // optional recommendations, leaving Scout searches and indexing alone.
+        $this->app->bind(SimilarGamesService::class, fn () => new SimilarGamesService(new Meilisearch(
+            config('scout.meilisearch.host'),
+            config('scout.meilisearch.key'),
+            httpClient: new HttpClient(['timeout' => 0.75]),
+        )));
 
         $this->app->singleton(ItchHttpClientService::class, function () {
             return new ItchHttpClientService(
@@ -129,6 +132,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registerSlowQueryLogging();
+
+        Inertia::configureSsrRequestUsing(static fn (PendingRequest $http) => $http->withOptions([
+            'on_stats' => static function (TransferStats $stats): void {
+                request()->attributes->set('ssr_time_ms', round($stats->getTransferTime() * 1000, 2));
+            },
+        ]));
     }
 
     private function configureRateLimiting(): void
@@ -209,6 +218,8 @@ class AppServiceProvider extends ServiceProvider
         $slowQueryThreshold = (int) config('database.slow_query_threshold', 1000);
 
         DB::listen(function ($query) use ($slowQueryThreshold) {
+            PerformanceMonitoring::recordQuery($query->time ?? 0);
+
             if ($query->time > $slowQueryThreshold) {
                 Log::warning('Slow query detected', [
                     'sql' => $query->sql,

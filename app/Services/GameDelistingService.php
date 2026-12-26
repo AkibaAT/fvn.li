@@ -36,11 +36,11 @@ class GameDelistingService
 
     public function classifyStorePage(int $status, string $body): ?DelistedReason
     {
-        // FlareSolverr reports itch.io's not-found page as status 200.
+        // Notices may carry an error status, so markers take precedence.
         return match (true) {
-            $status === 404, $status === 200 && (str_contains($body, 'not_found_game') || str_contains($body, 'game_not_published_error')) => DelistedReason::PageRemoved,
-            $status === 200 && str_contains($body, 'game_password_page') => DelistedReason::PasswordProtected,
-            $status === 200 && str_contains($body, 'itch.io/takedowns/') => DelistedReason::Blocked,
+            str_contains($body, 'game_password_page') => DelistedReason::PasswordProtected,
+            str_contains($body, 'itch.io/takedowns/') => DelistedReason::Blocked,
+            $status === 404, str_contains($body, 'game_not_published_error') => DelistedReason::PageRemoved,
             default => null,
         };
     }

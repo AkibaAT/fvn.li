@@ -6,8 +6,6 @@ namespace App\Services;
 
 use App\Support\HostAddresses;
 use Dom\HTMLDocument;
-use Exception;
-use GuzzleHttp\Client;
 use GuzzleHttp\Cookie\CookieJar;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Support\Facades\App;
@@ -32,20 +30,20 @@ class ItchDownloadUrlResolver
     public function resolveRequest(string $gameUrl, int $uploadId, int $gameId): array
     {
         $gameUrl = $this->validateItchControlUrl($gameUrl, $gameUrl, 'itch.io game URL');
-        $legacyResponse = App::make(ItchHttpClientService::class)->post($this->uploadDownloadEndpoint($gameUrl, $uploadId));
+        $itchClient = App::make(ItchHttpClientService::class);
+        $legacyResponse = $itchClient->post($this->uploadDownloadEndpoint($gameUrl, $uploadId));
         $legacyDownloadInfo = $this->decodeDownloadInfo($legacyResponse->getBody()->getContents());
 
         if (isset($legacyDownloadInfo['url'])) {
             return $this->validatedItchFileDownloadRequest((string) $legacyDownloadInfo['url'], $gameUrl, 'itch.io file download URL');
         }
 
-        $flareSolverr = App::make(FlareSolverrClient::class);
         $cookieJar = new CookieJar;
 
-        $gamePageResponse = $this->flareSolverrDownloadRequest($flareSolverr, 'GET', $gameUrl, cookieJar: $cookieJar);
-        $gamePage = $gamePageResponse['response'] ?? '';
-        if (($gamePageResponse['status'] ?? 500) >= 400) {
-            throw new RuntimeException("Could not load itch.io game page before download: HTTP {$gamePageResponse['status']}");
+        $gamePageResponse = $itchClient->get($gameUrl, ['cookies' => $cookieJar], true);
+        $gamePage = (string) $gamePageResponse->getBody();
+        if ($gamePageResponse->getStatusCode() >= 400) {
+            throw new RuntimeException("Could not load itch.io game page before download: HTTP {$gamePageResponse->getStatusCode()}");
         }
 
         $downloadEndpoint = $this->validateItchControlUrl(
@@ -58,14 +56,15 @@ class ItchDownloadUrlResolver
             throw new RuntimeException('Could not find itch.io CSRF token on game page');
         }
 
-        $browserHttpClient = $this->createBrowserSessionHttpClient($cookieJar, $gamePageResponse['userAgent'] ?? null);
-        $downloadPageInfo = $this->decodeDownloadInfo($browserHttpClient->post($downloadEndpoint, [
+        $downloadPageInfo = $this->decodeDownloadInfo((string) $itchClient->post($downloadEndpoint, [
+            'cookies' => $cookieJar,
+            'allow_redirects' => false,
             'form_params' => [
                 'csrf_token' => $csrfToken,
                 'upload_id' => $uploadId,
             ],
             'headers' => $this->jsonRequestHeaders($gameUrl),
-        ])->getBody()->getContents());
+        ], true)->getBody());
 
         $downloadPageUrl = $downloadPageInfo['url'] ?? null;
         if (! is_string($downloadPageUrl) || $downloadPageUrl === '') {
@@ -73,10 +72,10 @@ class ItchDownloadUrlResolver
         }
 
         $downloadPageUrl = $this->validateItchControlUrl($downloadPageUrl, $gameUrl, 'itch.io download page URL');
-        $downloadPageResponse = $this->flareSolverrDownloadRequest($flareSolverr, 'GET', $downloadPageUrl, cookieJar: $cookieJar);
-        $downloadPage = $downloadPageResponse['response'] ?? '';
-        if (($downloadPageResponse['status'] ?? 500) >= 400) {
-            throw new RuntimeException("Could not load itch.io download page: HTTP {$downloadPageResponse['status']}");
+        $downloadPageResponse = $itchClient->get($downloadPageUrl, ['cookies' => $cookieJar], true);
+        $downloadPage = (string) $downloadPageResponse->getBody();
+        if ($downloadPageResponse->getStatusCode() >= 400) {
+            throw new RuntimeException("Could not load itch.io download page: HTTP {$downloadPageResponse->getStatusCode()}");
         }
 
         $downloadPageCsrfToken = $this->extractCsrfToken($downloadPage);
@@ -85,49 +84,21 @@ class ItchDownloadUrlResolver
         }
 
         $fileEndpointBaseUrl = preg_replace('#/download/.*$#', '', $downloadPageUrl) ?: $gameUrl;
-        $fileDownloadInfo = $this->decodeDownloadInfo($browserHttpClient->post($this->uploadDownloadEndpoint($fileEndpointBaseUrl, $uploadId), [
+        $fileDownloadInfo = $this->decodeDownloadInfo((string) $itchClient->post($this->uploadDownloadEndpoint($fileEndpointBaseUrl, $uploadId), [
+            'cookies' => $cookieJar,
+            'allow_redirects' => false,
             'form_params' => [
                 'csrf_token' => $downloadPageCsrfToken,
                 'upload_id' => $uploadId,
             ],
             'headers' => $this->jsonRequestHeaders($downloadPageUrl),
-        ])->getBody()->getContents());
+        ], true)->getBody());
 
         if (isset($fileDownloadInfo['url'])) {
             return $this->validatedItchFileDownloadRequest((string) $fileDownloadInfo['url'], $gameUrl, 'itch.io file download URL');
         }
 
         throw new RuntimeException($this->downloadUrlErrorMessage('Could not get itch.io file download URL', $fileDownloadInfo));
-    }
-
-    /**
-     * @param  array<string, mixed>  $postData
-     * @return array{status?: int, headers?: array<string, mixed>, cookies?: array<int, mixed>, userAgent?: string|null, response?: string}
-     *
-     * @throws Exception
-     */
-    public function flareSolverrDownloadRequest(
-        FlareSolverrClient $flareSolverr,
-        string $method,
-        string $url,
-        array $postData = [],
-        ?CookieJar $cookieJar = null
-    ): array {
-        return $flareSolverr->request($url, $method, $postData, $cookieJar, true);
-    }
-
-    public function createBrowserSessionHttpClient(CookieJar $cookieJar, ?string $userAgent): Client
-    {
-        return new Client([
-            'cookies' => $cookieJar,
-            'timeout' => 30,
-            'connect_timeout' => 10,
-            'http_errors' => false,
-            'allow_redirects' => false,
-            'headers' => [
-                'User-Agent' => $userAgent ?: 'Mozilla/5.0',
-            ],
-        ]);
     }
 
     public function uploadDownloadEndpoint(string $gameUrl, int $uploadId): string

@@ -48,9 +48,9 @@ it('classifies an unreachable game by its store page', function (int $pageStatus
         ->and($game->is_visible)->toBeTrue();
 })->with([
     'removed page' => [404, '', DelistedReason::PageRemoved],
-    'removed page through FlareSolverr' => [200, '<div id="not_found_game_1659297"></div>', DelistedReason::PageRemoved],
     'unpublished page' => [200, '<div id="game_not_published_error_4419"></div>', DelistedReason::PageRemoved],
     'takedown notice' => [200, '<a href="https://itch.io/takedowns/2687311">View the notice</a>', DelistedReason::Blocked],
+    'takedown notice with an error status' => [404, '<a href="https://itch.io/takedowns/2687311">View the notice</a>', DelistedReason::Blocked],
     'password form' => [200, '<div class="game_password_page page_widget"></div>', DelistedReason::PasswordProtected],
     'normal page' => [200, '<div class="view_game_page page_widget"></div>', null],
 ]);
@@ -170,4 +170,13 @@ it('keeps a delisting when the daily metadata refresh finds the page again', fun
     app(GameDataSyncService::class)->refreshMetadata($game);
 
     expect($game->refresh()->delisted_reason)->toBe(DelistedReason::PasswordProtected);
+});
+
+it('leaves metadata alone when the store page returns an error', function () {
+    $game = delistableGame();
+    delistingClient([[['https://creator.itch.io/lost', [], true], new Response(503, [], '<html>Down</html>')]]);
+    $this->mock(ItchGameMetadataRefresher::class)->shouldNotReceive('refresh');
+
+    expect(fn () => app(GameDataSyncService::class)->refreshMetadata($game))->toThrow(Exception::class, 'returned HTTP 503')
+        ->and($game->refresh()->delisted_at)->toBeNull();
 });

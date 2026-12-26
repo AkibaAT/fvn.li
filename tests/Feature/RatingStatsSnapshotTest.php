@@ -44,6 +44,16 @@ it('answers every ratings filter combination from the snapshot', function () {
         ->and(RatingStatsCacheService::count(onlyReviews: true, stars: null, visibleGamesOnly: false, platform: null))->toBe(3);
 });
 
+it('only calculates publication dates for the listed-game statistics', function () {
+    snapshotRating(Game::factory()->create(['is_visible' => true]), ['published_at' => '2026-01-01 10:00:00']);
+
+    $all = RatingStatsCacheService::refreshCube(false);
+    $listed = RatingStatsCacheService::refreshCube(true);
+
+    expect($all['cells'][0])->toMatchArray(['count' => 1, 'first_at' => null, 'last_at' => null])
+        ->and($listed['cells'][0])->toMatchArray(['count' => 1, 'first_at' => '2026-01-01 10:00:00', 'last_at' => '2026-01-01 10:00:00']);
+});
+
 it('derives the global statistics for listed games from the snapshot', function () {
     $listed = Game::factory()->create(['is_visible' => true]);
     snapshotRating($listed, ['rating' => 5, 'published_at' => '2026-01-01 10:00:00']);

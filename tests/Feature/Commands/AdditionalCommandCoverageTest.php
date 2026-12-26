@@ -4,7 +4,6 @@ use App\Models\Game;
 use App\Models\GameJam;
 use App\Models\ImportState;
 use App\Models\ProcessedEvent;
-use App\Services\FlareSolverrSessionManager;
 use App\Services\GameDataSyncService;
 use App\Services\ItchAuthService;
 use App\Services\ItchHttpClientService;
@@ -18,16 +17,6 @@ use GuzzleHttp\Psr7\Request as GuzzleRequest;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
-
-function executeConsoleCommandsWithoutRealFlareSolverr(): void
-{
-    $sessionManager = Mockery::mock(FlareSolverrSessionManager::class);
-    $sessionManager->shouldReceive('executeWithSession')
-        ->byDefault()
-        ->andReturnUsing(fn (string $commandName, callable $callback): mixed => $callback());
-
-    app()->instance(FlareSolverrSessionManager::class, $sessionManager);
-}
 
 test('refresh steam games validates options and reports empty selections', function () {
     $this
@@ -310,7 +299,7 @@ test('fetch game jam details processes pending jams through the itch retry clien
     $itchClient
         ->shouldReceive('get')
         ->once()
-        ->with($jam->url, ['cookies' => false, 'allow_redirects' => false])
+        ->with($jam->url, [], true)
         ->andReturn(new GuzzleResponse(200, [], $html));
     app()->instance(ItchHttpClientService::class, $itchClient);
 
@@ -361,7 +350,6 @@ test('fetch game jam details rejects unsafe queued jam URLs before HTTP requests
 });
 
 test('process feed clears import state when the feed has no content', function () {
-    executeConsoleCommandsWithoutRealFlareSolverr();
     Config::set('scout.queue', true);
 
     ImportState::create([
@@ -396,7 +384,6 @@ test('process feed clears import state when the feed has no content', function (
 });
 
 test('process feed logs and fails when the authenticated client fails', function () {
-    executeConsoleCommandsWithoutRealFlareSolverr();
     Log::spy();
 
     $client = new Client([
@@ -424,8 +411,6 @@ test('process feed logs and fails when the authenticated client fails', function
 });
 
 test('backfill feed handles empty feed pages', function () {
-    executeConsoleCommandsWithoutRealFlareSolverr();
-
     $game = Game::factory()->create();
     ProcessedEvent::create([
         'event_id' => 2000,
@@ -451,7 +436,6 @@ test('backfill feed handles empty feed pages', function () {
 });
 
 test('backfill feed logs and fails when the authenticated client fails', function () {
-    executeConsoleCommandsWithoutRealFlareSolverr();
     Log::spy();
 
     $failingClient = new Client([

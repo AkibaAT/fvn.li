@@ -81,6 +81,7 @@ return [
         'App\Models\ClickStatDailySummary', // Aggregated daily click statistics
         'App\Models\UniqueDialogueText', // Exclude dialogue texts - high volume, automatic indexing
         'App\Models\DialogueLine', // Exclude dialogue lines - high volume, automatic indexing
+        'App\Models\ItchSession', // Holds login cookies
         'App\Models\ImportState', // Exclude import state tracking - temporary operational data
         'App\Models\ProcessedEvent', // Operational idempotency log
         'App\Models\NotificationQueue', // Transient notification queue

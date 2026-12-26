@@ -2,13 +2,12 @@
 
 use App\Models\Game;
 use App\Models\GameVersion;
-use App\Services\FlareSolverrSessionManager;
 use App\Services\GameDataSyncService;
+use App\Services\ItchAuthService;
+use GuzzleHttp\Client;
 
 it('retries only due eligible current versions and remembers a failed retry', function () {
-    $session = Mockery::mock(FlareSolverrSessionManager::class);
-    $session->shouldReceive('executeWithSession')->andReturnUsing(fn ($name, $callback) => $callback());
-    app()->instance(FlareSolverrSessionManager::class, $session);
+    $this->mock(ItchAuthService::class)->shouldReceive('getClient')->once()->andReturn(new Client);
     $eligible = ['platform' => 'itch_io', 'is_visible' => true, 'is_paid' => false,
         'is_stats_extraction_disabled' => false, 'game_engine' => 'unknown'];
     $game = Game::factory()->create($eligible);
@@ -32,4 +31,15 @@ it('retries only due eligible current versions and remembers a failed retry', fu
         ->and($version->stats_error)->toBe('Uploads temporarily unavailable')
         ->and($version->stats_retry_at)->not->toBeNull();
     $this->artisan('games:retry-stats')->assertSuccessful();
+});
+
+it('does not count an expired itch session as a failed attempt', function () {
+    $game = Game::factory()->create(['platform' => 'itch_io', 'is_visible' => true, 'is_paid' => false,
+        'is_stats_extraction_disabled' => false, 'game_engine' => 'unknown']);
+    $version = GameVersion::factory()->for($game)->create(['is_latest' => true, 'version' => '1.2']);
+    $this->mock(ItchAuthService::class)->shouldReceive('getClient')->once()->andThrow(new RuntimeException('expired'));
+
+    $this->artisan('games:retry-stats')->expectsOutput('expired')->assertFailed();
+
+    expect($version->refresh()->stats_attempts)->toBe(0);
 });

@@ -8,13 +8,20 @@ use App\Console\Commands\ImportRatings;
 use App\Console\Commands\ProcessFeed;
 use App\Models\Game;
 use App\Models\ImportState;
+use App\Models\ItchSession;
 use App\Models\ProcessedEvent;
 use App\Models\Rater;
 use App\Models\Rating;
+use App\Services\Discord\DiscordAdminNotifier;
 use App\Services\GameDataSyncService;
 use App\Services\ItchAuthService;
+use App\Services\ItchHttpClientFactory;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
+use GuzzleHttp\Cookie\CookieJar;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Support\Facades\Queue;
@@ -69,6 +76,32 @@ function ratingEventHtml(
 </div>
 HTML;
 }
+
+it('stops ratings and feed imports at their checkpoints when the itch session has expired', function () {
+    ItchSession::create(['cookies' => CookieJar::fromArray(['itchio' => 'old'], '.itch.io')->toArray()]);
+    ImportState::create(['type' => 'ratings', 'last_processed_id' => 123]);
+    ImportState::create(['type' => 'feed', 'last_processed_id' => 456]);
+
+    $history = [];
+    $stack = HandlerStack::create(new MockHandler(array_fill(0, 2, new Response(302, ['Location' => 'https://itch.io/login?return_to=x']))));
+    $stack->push(Middleware::history($history));
+    $factory = Mockery::mock(ItchHttpClientFactory::class);
+    $factory->shouldReceive('createCookieJar')->andReturnUsing(fn () => new CookieJar);
+    $factory->shouldReceive('createClient')->andReturnUsing(fn ($jar) => new Client(['handler' => $stack, 'cookies' => $jar]));
+    $notifier = Mockery::mock(DiscordAdminNotifier::class);
+    $notifier->shouldReceive('send')->once()->andReturnTrue();
+
+    foreach ([ImportRatings::class, ProcessFeed::class] as $class) {
+        $command = new $class(new ItchAuthService($factory, $notifier));
+        $command->setLaravel(app());
+        attachFeedRatingsCommandOutput($command);
+        expect($command->handle())->toBe(1);
+    }
+
+    expect(array_map(fn ($entry) => (string) $entry['request']->getUri(), $history))->toBe(array_fill(0, 2, 'https://itch.io/dashboard'))
+        ->and(ImportState::where('type', 'ratings')->value('last_processed_id'))->toBe(123)
+        ->and(ImportState::where('type', 'feed')->value('last_processed_id'))->toBe(456);
+});
 
 it('imports a rating page into rater game rating and import state records', function () {
     $auth = Mockery::mock(ItchAuthService::class);

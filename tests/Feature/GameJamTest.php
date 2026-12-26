@@ -116,7 +116,7 @@ HTML;
     $client = Mockery::mock(ItchHttpClientService::class);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/detail-jam', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/detail-jam', [], true)
         ->andReturn(new Response(200, [], $html));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -148,11 +148,11 @@ it('falls back to og:title and page title when jam title header is absent', func
     $client = Mockery::mock(ItchHttpClientService::class);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/og-jam', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/og-jam', [], true)
         ->andReturn(new Response(200, [], '<html><head><meta property="og:title" content="OG Jam Title"><title>Ignored - itch.io</title></head><body></body></html>'));
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/title-jam', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/title-jam', [], true)
         ->andReturn(new Response(200, [], '<html><head><title>Title Jam Name - itch.io</title></head><body></body></html>'));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -183,7 +183,7 @@ HTML;
     $client = Mockery::mock(ItchHttpClientService::class);
     $client->shouldReceive('get')
         ->once()
-        ->with($jam->url, ['cookies' => false, 'allow_redirects' => false])
+        ->with($jam->url, [], true)
         ->andReturn(new Response(200, [], $html));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -215,7 +215,7 @@ HTML;
     $client = Mockery::mock(ItchHttpClientService::class);
     $client->shouldReceive('get')
         ->once()
-        ->with($jam->url, ['cookies' => false, 'allow_redirects' => false])
+        ->with($jam->url, [], true)
         ->andReturn(new Response(200, [], $html));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -254,7 +254,7 @@ HTML;
     $client = Mockery::mock(ItchHttpClientService::class);
     $client->shouldReceive('get')
         ->once()
-        ->with($jam->url, ['cookies' => false, 'allow_redirects' => false])
+        ->with($jam->url, [], true)
         ->andReturn(new Response(200, [], $html));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -288,7 +288,7 @@ HTML;
     $client = Mockery::mock(ItchHttpClientService::class);
     $client->shouldReceive('get')
         ->once()
-        ->with($jam->url, ['cookies' => false, 'allow_redirects' => false])
+        ->with($jam->url, [], true)
         ->andReturn(new Response(200, [], $html));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -310,11 +310,11 @@ it('returns false for non-rate-limit detail fetch failures and rethrows rate lim
     $client = Mockery::mock(ItchHttpClientService::class);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/broken', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/broken', [], true)
         ->andReturn(new Response(500, [], 'Server error'));
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/rate-limited', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/rate-limited', [], true)
         ->andThrow(new RuntimeException('429 Too Many Requests'));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -358,7 +358,7 @@ HTML;
     $client->shouldReceive('setBaseCooldown')->once()->with(0);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/ranking-jam/results', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/ranking-jam/results', [], true)
         ->andReturn(new Response(200, [], $html));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -412,7 +412,7 @@ HTML;
     $client->shouldReceive('setBaseCooldown')->once()->with(0);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/numeric-criteria-jam/results', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/numeric-criteria-jam/results', [], true)
         ->andReturn(new Response(200, [], $html));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -481,11 +481,11 @@ HTML;
     $client->shouldReceive('setBaseCooldown')->twice()->with(0);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/paged-ranking-jam/results', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/paged-ranking-jam/results', [], true)
         ->andReturn(new Response(200, [], $firstPage));
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/paged-ranking-jam/results?page=2', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/paged-ranking-jam/results?page=2', [], true)
         ->andReturn(new Response(200, [], $secondPage));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -522,11 +522,11 @@ HTML;
     $client->shouldReceive('setBaseCooldown')->twice()->with(0);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/endless-ranking-jam/results', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/endless-ranking-jam/results', [], true)
         ->andReturn(new Response(200, [], $pageWithNext));
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/endless-ranking-jam/results?page=2', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/endless-ranking-jam/results?page=2', [], true)
         ->andReturn(new Response(200, [], $pageWithNext));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -544,7 +544,7 @@ it('returns false when ranking pages contain no usable game rankings', function 
     $client->shouldReceive('setBaseCooldown')->once()->with(0);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/empty-ranking-jam/results', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/empty-ranking-jam/results', [], true)
         ->andReturn(new Response(200, [], '<html><body><div>No rankings yet</div></body></html>'));
     $this->app->instance(ItchHttpClientService::class, $client);
 
@@ -562,7 +562,7 @@ it('throws when the first ranking page cannot be fetched', function () {
     $client->shouldReceive('setBaseCooldown')->once()->with(0);
     $client->shouldReceive('get')
         ->once()
-        ->with('https://itch.io/jam/missing-ranking-jam/results', ['cookies' => false, 'allow_redirects' => false])
+        ->with('https://itch.io/jam/missing-ranking-jam/results', [], true)
         ->andReturn(new Response(404, [], 'Not found'));
     $this->app->instance(ItchHttpClientService::class, $client);
 

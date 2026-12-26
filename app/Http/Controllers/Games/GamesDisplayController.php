@@ -49,7 +49,10 @@ class GamesDisplayController extends Controller
         $versionsPage = max(1, (int) $request->query('versionsPage', 1));
 
         if ($viewer && ($viewer->is_admin || $viewer->ownsGame($game))) {
-            return Inertia::render('games/show', $this->pageProps($game, $viewer, $reviewsPage, $versionsPage));
+            return Inertia::render('games/show', [
+                ...$this->pageProps($game, $viewer, $reviewsPage, $versionsPage),
+                'similarGames' => $this->similarGames($game),
+            ]);
         }
 
         $props = GamePageCacheService::remember(
@@ -70,6 +73,10 @@ class GamesDisplayController extends Controller
             ];
             $props['userReview'] = $this->viewerReview($game, $viewer);
         }
+
+        // A temporary search failure must not empty recommendations for the
+        // full lifetime of the cached game page.
+        $props['similarGames'] = $this->similarGames($game);
 
         return Inertia::render('games/show', $props);
     }
@@ -335,24 +342,6 @@ class GamesDisplayController extends Controller
         }
 
         $recommendationCacheVersion = (int) Cache::get('games.recommendations.version', 1);
-        $similarCacheKey = "game.{$game->id}.similar-cards.v{$recommendationCacheVersion}";
-        $similarGames = $game->is_visible ? Cache::get($similarCacheKey) : collect();
-
-        if ($similarGames === null) {
-            try {
-                $similarGames = $this->recommendationCards($this->similarGamesService->findSimilarGames($game, 6));
-
-                Cache::put($similarCacheKey, $similarGames, $similarGames->isEmpty() ? 60 : 3600);
-            } catch (Exception $e) {
-                Log::warning('Similar games lookup failed', [
-                    'game_id' => $game->id,
-                    'error' => $e->getMessage(),
-                ]);
-
-                $similarGames = collect();
-            }
-        }
-
         $developerCacheKey = "game.{$game->id}.developer-cards." . md5((string) $game->authors) . ".v{$recommendationCacheVersion}";
         $developerGames = $game->is_visible
             ? Cache::remember($developerCacheKey, 3600, fn () => $this->recommendationCards($this->similarGamesService->findDeveloperGames($game, 12)))
@@ -454,11 +443,38 @@ class GamesDisplayController extends Controller
             'userReview' => $userReview,
             'publicLists' => $publicLists,
             'publicListsCount' => $publicListsCount,
-            'similarGames' => $similarGames,
             'developerGames' => $developerGames,
             'estimatedReadingTime' => $estimatedReadingTime,
             'metaTags' => $metaTags->toArray(),
         ];
+    }
+
+    private function similarGames(Game $game): Collection
+    {
+        if (! $game->is_visible) {
+            return collect();
+        }
+
+        $version = (int) Cache::get('games.recommendations.version', 1);
+        $key = "game.{$game->id}.similar-cards.v{$version}";
+        $cached = Cache::get($key);
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        try {
+            $cards = $this->recommendationCards($this->similarGamesService->findSimilarGames($game, 6));
+        } catch (Exception $e) {
+            Log::warning('Similar games lookup failed', [
+                'game_id' => $game->id,
+                'error' => $e->getMessage(),
+            ]);
+            $cards = collect();
+        }
+
+        Cache::put($key, $cards, $cards->isEmpty() ? 60 : 3600);
+
+        return $cards;
     }
 
     /**

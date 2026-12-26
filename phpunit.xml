@@ -26,7 +26,6 @@
             <file>app/Console/Commands/MeilisearchReindex.php</file>
             <file>app/Console/Commands/MeilisearchSetup.php</file>
             <file>app/Console/Commands/GenerateWebPushKeys.php</file>
-            <file>app/Console/Commands/TestFlareSolverr.php</file>
             <file>app/Console/Kernel.php</file>
             <file>app/Exceptions/Handler.php</file>
             <file>app/Http/Kernel.php</file>

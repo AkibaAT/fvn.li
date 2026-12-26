@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Console\Traits\ManagesFlareSolverrSession;
 use App\Console\Traits\SelectsGames;
 use App\Models\Game;
 use Exception;
@@ -15,7 +14,6 @@ use Throwable;
 
 class RefreshFeedlessGames extends Command
 {
-    use ManagesFlareSolverrSession;
     use SelectsGames;
 
     protected $signature = 'games:refresh-feedless
@@ -30,19 +28,6 @@ class RefreshFeedlessGames extends Command
      * @throws Throwable
      */
     public function handle(): int
-    {
-        return $this->executeWithFlareSolverrSession(function () {
-            return $this->executeRefresh();
-        });
-    }
-
-    /**
-     * Execute the refresh logic
-     *
-     * @throws GuzzleException
-     * @throws Throwable
-     */
-    private function executeRefresh(): int
     {
         if (! $this->validateGameSelectionOptions()) {
             return 1;

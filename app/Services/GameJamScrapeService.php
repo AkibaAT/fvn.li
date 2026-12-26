@@ -34,10 +34,7 @@ class GameJamScrapeService
 
             $safeUrl = GameJam::normalizeAndValidateJamUrl($gameJam->url);
 
-            $response = $itchClient->get($safeUrl, [
-                'cookies' => false,
-                'allow_redirects' => false,
-            ]);
+            $response = $itchClient->get($safeUrl, [], true);
 
             $statusCode = $response->getStatusCode();
 
@@ -224,10 +221,7 @@ class GameJamScrapeService
                 'game_jam_name' => $gameJam->name,
             ]);
 
-            $response = $itchClient->get($resultsUrl, [
-                'cookies' => false,
-                'allow_redirects' => false,
-            ]);
+            $response = $itchClient->get($resultsUrl, [], true);
 
             $statusCode = $response->getStatusCode();
 

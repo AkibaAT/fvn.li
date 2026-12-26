@@ -4,15 +4,7 @@ declare(strict_types=1);
 
 use App\Services\ItchUrlSafetyValidator;
 
-it('recognizes only the official itch api host as an api request', function () {
-    $validator = new ItchUrlSafetyValidator;
-
-    expect($validator->isApiRequest('https://api.itch.io/games'))->toBeTrue()
-        ->and($validator->isApiRequest('https://api.itch.io.evil.test/games'))->toBeFalse()
-        ->and($validator->isApiRequest('https://creator.itch.io/game'))->toBeFalse();
-});
-
-it('rejects non itch hosts before they can be sent to flaresolverr', function (string $url, string $message) {
+it('rejects unsafe or non itch URLs', function (string $url, string $message) {
     $validator = new ItchUrlSafetyValidator;
 
     expect(fn () => $validator->validate($url))

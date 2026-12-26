@@ -7,10 +7,10 @@ namespace App\Services;
 use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
-use GuzzleHttp\Psr7\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UriInterface;
+use RuntimeException;
 
 class ItchHttpClientService
 {
@@ -20,12 +20,6 @@ class ItchHttpClientService
 
     private Client $anonymousClient;
 
-    private ?FlareSolverrClient $flareSolverr = null;
-
-    private ?FlareSolverrSessionManager $sessionManager = null;
-
-    private ItchCloudflareChallengeDetector $challengeDetector;
-
     public function __construct(
         private readonly ItchHttpClientFactory $clientFactory,
         private readonly ItchUrlSafetyValidator $urlSafetyValidator,
@@ -33,12 +27,6 @@ class ItchHttpClientService
         private int $baseCooldown = 30
     ) {
         $this->anonymousClient = $this->clientFactory->createClient();
-        $this->challengeDetector = app(ItchCloudflareChallengeDetector::class);
-
-        // Always use FlareSolverr for HTML requests (Cloudflare-protected).
-        // API requests are automatically skipped below.
-        $this->flareSolverr = app(FlareSolverrClient::class);
-        $this->sessionManager = app(FlareSolverrSessionManager::class);
     }
 
     /**
@@ -54,13 +42,6 @@ class ItchHttpClientService
      */
     public function get(string $url, array $options = [], bool $anonymous = false): ResponseInterface
     {
-        $this->urlSafetyValidator->validate($url);
-
-        // Route HTML requests through FlareSolverr (Cloudflare-protected)
-        if ($this->shouldUseFlareSolverr($url)) {
-            return $this->sendRequestViaFlareSolverr('GET', $url, $options);
-        }
-
         return $this->sendRequest('GET', $url, $options, $anonymous);
     }
 
@@ -85,33 +66,26 @@ class ItchHttpClientService
         $this->urlSafetyValidator->validate($url);
 
         $options['http_errors'] = false;
+        $options['allow_redirects'] ??= [
+            'max' => 5,
+            'protocols' => ['https'],
+            'on_redirect' => fn ($request, $response, UriInterface $target) => $this->urlSafetyValidator->validate((string) $target),
+        ];
 
         // Select the appropriate client
         $client = $anonymous ? $this->anonymousClient : $this->getAuthenticatedClient();
 
         $retryCount = 0;
         $lastException = null;
-        $cloudflareRetried = false;
 
         while ($retryCount <= $this->maxRetries) {
             try {
                 $response = $client->request($method, $url, $options);
                 $statusCode = $response->getStatusCode();
 
-                if (! $anonymous && ! $cloudflareRetried && $this->challengeDetector->isChallenge($response)) {
-                    Log::warning('Cloudflare challenge detected, refreshing authentication', [
-                        'url' => $url,
-                        'status_code' => $statusCode,
-                    ]);
-
-                    // Invalidate cached cookies and force re-authentication
-                    $this->invalidateAuthentication();
-                    $cloudflareRetried = true;
-
-                    $client = $this->getAuthenticatedClient();
-
-                    // Retry the request with fresh cookies
-                    continue;
+                // Callers would otherwise parse the challenge page as content.
+                if ($response->getHeaderLine('cf-mitigated') === 'challenge') {
+                    throw new RuntimeException("Cloudflare challenged the request to {$url}");
                 }
 
                 // If we got a 429 status code, retry
@@ -174,13 +148,6 @@ class ItchHttpClientService
      */
     public function post(string $url, array $options = [], bool $anonymous = false): ResponseInterface
     {
-        $this->urlSafetyValidator->validate($url);
-
-        // Route HTML requests through FlareSolverr (Cloudflare-protected)
-        if ($this->shouldUseFlareSolverr($url)) {
-            return $this->sendRequestViaFlareSolverr('POST', $url, $options);
-        }
-
         return $this->sendRequest('POST', $url, $options, $anonymous);
     }
 
@@ -287,137 +254,6 @@ class ItchHttpClientService
         }
 
         return $this->authenticatedClient;
-    }
-
-    /**
-     * Invalidate the current authentication and clear cached cookies
-     */
-    private function invalidateAuthentication(): void
-    {
-        $this->authenticatedClient = null;
-
-        Cache::forget('itch_cookies');
-
-        Log::info('Authentication invalidated, cookies cleared');
-    }
-
-    /**
-     * Check if a URL should be routed through FlareSolverr
-     *
-     * @param  string  $url  The URL to check
-     * @return bool True if should use FlareSolverr
-     */
-    private function shouldUseFlareSolverr(string $url): bool
-    {
-        // Only use FlareSolverr if it's enabled
-        if ($this->flareSolverr === null) {
-            return false;
-        }
-
-        if ($this->isApiRequest($url)) {
-            return false;
-        }
-
-        // All other requests (HTML) should use FlareSolverr
-        return true;
-    }
-
-    /**
-     * Check if a URL is an API/AJAX request that doesn't need Cloudflare bypass
-     *
-     * These endpoints return JSON, not HTML, and are not Cloudflare-protected
-     *
-     * @param  string  $url  The URL to check
-     * @return bool True if this is an API/AJAX request
-     */
-    private function isApiRequest(string $url): bool
-    {
-        if ($this->urlSafetyValidator->isApiRequest($url)) {
-            return true;
-        }
-
-        // AJAX endpoints that return JSON (not HTML)
-
-        // Pattern: {game_url}/file/{upload_id} - returns download URL as JSON
-        if (preg_match('#/file/\d+#', $url)) {
-            return true;
-        }
-
-        // Feed endpoints that return JSON
-        if (str_contains($url, '/feed?') && str_contains($url, 'format=json')) {
-            return true;
-        }
-
-        // Follow/unfollow endpoints - AJAX actions
-        if (str_contains($url, '/-/follow')) {
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Send a request through FlareSolverr session
-     *
-     * @param  string  $method  The HTTP method
-     * @param  string  $url  The URL to request
-     * @param  array  $options  Request options
-     * @return ResponseInterface The response
-     *
-     * @throws Exception If the request fails
-     */
-    private function sendRequestViaFlareSolverr(string $method, string $url, array $options): ResponseInterface
-    {
-        if ($this->flareSolverr === null) {
-            throw new Exception('FlareSolverr is not initialized');
-        }
-
-        try {
-            $useSession = false;
-            $sessionId = null;
-            if ($this->sessionManager !== null && $this->sessionManager->isSessionActive()) {
-                $useSession = true;
-                $sessionId = $this->sessionManager->getActiveSessionId();
-                Log::debug('Using active FlareSolverr session', [
-                    'session_id' => $sessionId,
-                    'url' => $url,
-                ]);
-            } else {
-                $this->flareSolverr->ensureSession();
-                $useSession = true;
-            }
-
-            $postData = [];
-            if ($method === 'POST' && isset($options['form_params'])) {
-                $postData = $options['form_params'];
-            } elseif ($method === 'POST' && isset($options['json'])) {
-                $postData = $options['json'];
-            }
-
-            // Make request through FlareSolverr with session
-            $result = $this->flareSolverr->request(
-                $url,
-                $method,
-                $postData,
-                null,
-                $useSession,
-                $sessionId
-            );
-
-            return new Response(
-                $result['status'],
-                $result['headers'] ?? [],
-                $result['response'] ?? ''
-            );
-        } catch (Exception $e) {
-            Log::error('FlareSolverr request failed', [
-                'url' => $url,
-                'method' => $method,
-                'error' => $e->getMessage(),
-            ]);
-
-            throw $e;
-        }
     }
 
     /**

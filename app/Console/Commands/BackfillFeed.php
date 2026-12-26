@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Console\Traits\ManagesFlareSolverrSession;
 use App\Models\Game;
 use App\Models\ProcessedEvent;
 use App\Services\ItchAuthService;
@@ -20,8 +19,6 @@ use Throwable;
 
 class BackfillFeed extends Command
 {
-    use ManagesFlareSolverrSession;
-
     protected $signature = 'feed:backfill
         {--months=6 : Number of months to backfill (default: 6)}';
 
@@ -50,19 +47,6 @@ class BackfillFeed extends Command
      * @throws Throwable
      */
     public function handle(): int
-    {
-        return $this->executeWithFlareSolverrSession(function () {
-            return $this->executeBackfill();
-        });
-    }
-
-    /**
-     * Execute the backfill logic
-     *
-     * @throws GuzzleException
-     * @throws Throwable
-     */
-    private function executeBackfill(): int
     {
         Config::set('scout.queue', false);
 
