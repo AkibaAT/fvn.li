@@ -7,6 +7,10 @@ interface PendingRequest {
     timeoutId: ReturnType<typeof setTimeout>;
 }
 
+function canUseWorker(): boolean {
+    return typeof window !== 'undefined' && typeof Worker !== 'undefined';
+}
+
 class PathfinderWorkerManager {
     private worker: Worker | null = null;
     private pendingRequests = new Map<string, PendingRequest>();
@@ -17,7 +21,7 @@ class PathfinderWorkerManager {
     }
 
     private initWorker() {
-        if (typeof Worker === 'undefined') {
+        if (!canUseWorker()) {
             this.worker = null;
             return;
         }
@@ -107,7 +111,7 @@ class PathfinderWorkerManager {
 let workerManager: PathfinderWorkerManager | null = null;
 
 function getWorkerManager(): PathfinderWorkerManager | null {
-    if (typeof Worker === 'undefined') {
+    if (!canUseWorker()) {
         return null;
     }
 
@@ -128,7 +132,7 @@ export function usePathfinderWorker() {
 
             return manager.findPath(startNodeId, targetNodeId, edges, options);
         },
-        clearCache: () => getWorkerManager()?.clearCache(),
+        clearCache: () => workerManager?.clearCache(),
         terminate: () => {
             workerManager?.terminate();
             workerManager = null;
