@@ -231,7 +231,7 @@ class GameArchiveService
                 'game_id' => $gameId,
                 'archive_path' => $tempFile,
             ]);
-            $stats = $this->processArchive($tempFile);
+            $stats = $this->processArchive($tempFile, checkOptimizationMetadata: false);
             Log::info('GameArchive: Archive processing from temp completed', [
                 'game_id' => $gameId,
                 'has_stats' => $stats !== null,
@@ -468,17 +468,17 @@ class GameArchiveService
      *
      * @throws RuntimeException If the archive file doesn't exist
      */
-    public function processArchive(string $archivePath): ?StatsPayload
+    public function processArchive(string $archivePath, bool $checkOptimizationMetadata = true): ?StatsPayload
     {
         $this->lastProcessingError = null;
         if (! File::exists($archivePath)) {
             throw new RuntimeException("Archive file not found: {$archivePath}");
         }
 
-        $metadata = $this->readArchiveMetadata($archivePath);
+        $metadata = $checkOptimizationMetadata ? $this->readArchiveMetadata($archivePath) : null;
         $stats = $this->statsService->extractGameStats($archivePath);
 
-        if ($stats !== null && app(ArchiveMetadataReader::class)->isOptimized($metadata)) {
+        if ($stats !== null && $metadata !== null && app(ArchiveMetadataReader::class)->isOptimized($metadata)) {
             $stats = $stats->withoutFileStatistics();
             Log::info('GameArchive: Skipping file statistics from optimized archive', [
                 'archive_path' => $archivePath,

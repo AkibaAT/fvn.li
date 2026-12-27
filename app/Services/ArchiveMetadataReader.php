@@ -63,8 +63,8 @@ class ArchiveMetadataReader
                 'tar.gz', 'tgz' => '-xzOf',
                 'tar.bz2', 'tbz2' => '-xjOf',
             };
-            $process = new Process(['tar', $flag, $archivePath, self::OPTIMIZATION_METADATA_FILENAME]);
-            $process->setTimeout(60);
+            $process = new Process(['tar', '--occurrence=1', $flag, $archivePath, self::OPTIMIZATION_METADATA_FILENAME]);
+            $process->setTimeout(300);
             $process->run();
 
             return $process->isSuccessful() ? $process->getOutput() : null;

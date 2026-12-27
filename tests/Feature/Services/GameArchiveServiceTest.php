@@ -376,12 +376,72 @@ test('archive metadata reader handles invalid missing and tar metadata archives'
         $misleadingPath = $tarDir . '/metadata.zip';
         copy($tarPath, $misleadingPath);
         expect($this->archiveService->readArchiveMetadata($misleadingPath)['original_archive']['filename'])->toBe('source.zip');
+
+        $tarBz2Path = $tarDir . '/metadata.tar.bz2';
+        $bz2WithMeta = new Process(['tar', '-cjf', $tarBz2Path, '-C', $tarDir, '.fvn-archive-metadata.json']);
+        $bz2WithMeta->run();
+        expect($bz2WithMeta->isSuccessful())->toBeTrue()
+            ->and($this->archiveService->readArchiveMetadata($tarBz2Path)['original_archive']['filename'])->toBe('source.zip');
+
+        file_put_contents($tarDir . '/script.rpy', 'label start:');
+        $tarBz2NoMetaPath = $tarDir . '/plain.tar.bz2';
+        $bz2WithoutMeta = new Process(['tar', '-cjf', $tarBz2NoMetaPath, '-C', $tarDir, 'script.rpy']);
+        $bz2WithoutMeta->run();
+        expect($bz2WithoutMeta->isSuccessful())->toBeTrue()
+            ->and($this->archiveService->readArchiveMetadata($tarBz2NoMetaPath))->toBeNull();
     } finally {
         @unlink($tarPath);
         @unlink($misleadingPath ?? '');
+        @unlink($tarBz2Path ?? '');
+        @unlink($tarBz2NoMetaPath ?? '');
+        @unlink($tarDir . '/script.rpy');
         @unlink($tarDir . '/.fvn-archive-metadata.json');
         @rmdir($tarDir);
     }
+});
+
+test('process archive skips optimization metadata check when disabled', function () {
+    $archivePath = tempnam(sys_get_temp_dir(), 'optimized_skip_') . '.zip';
+    $zip = new ZipArchive;
+    expect($zip->open($archivePath, ZipArchive::CREATE | ZipArchive::OVERWRITE))->toBeTrue();
+
+    try {
+        $zip->addFromString('.fvn-archive-metadata.json', json_encode([
+            'schema' => 'fvn.archive_optimization.v1',
+            'original_archive' => [
+                'filename' => 'game.zip',
+                'sha256' => str_repeat('a', 64),
+            ],
+            'original_files' => [],
+        ]));
+        $zip->addFromString('game/script.rpy', 'label start:');
+    } finally {
+        $zip->close();
+    }
+
+    $statsService = $this->createMock(GameStatsService::class);
+    $statsService->expects($this->once())
+        ->method('extractGameStats')
+        ->with($archivePath)
+        ->willReturn(new ArrayStatsPayload([
+            'languages' => ['eng' => ['blocks' => 1, 'words' => 2]],
+            'file_statistics' => [
+                'summary' => ['total_images' => 1],
+                'images' => ['webp' => ['count' => 1, 'total_size' => 42]],
+            ],
+        ]));
+
+    try {
+        $stats = (new GameArchiveService($statsService))->processArchive($archivePath, checkOptimizationMetadata: false);
+    } finally {
+        @unlink($archivePath);
+    }
+
+    expect($stats?->languages())->toBe(['eng' => ['blocks' => 1, 'words' => 2]])
+        ->and($stats?->fileStatistics())->toBe([
+            'summary' => ['total_images' => 1],
+            'images' => ['webp' => ['count' => 1, 'total_size' => 42]],
+        ]);
 });
 
 test('download URL helper parsing and error formatting are deterministic', function () {

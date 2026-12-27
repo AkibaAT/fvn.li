@@ -21,7 +21,7 @@ final class ReprocessRecordingGameArchiveService extends GameArchiveService
         return $this->recorder->storedArchive;
     }
 
-    public function processArchive(string $archivePath): ?StatsPayload
+    public function processArchive(string $archivePath, bool $checkOptimizationMetadata = true): ?StatsPayload
     {
         $this->recorder->processArchiveCalls[] = [$archivePath];
 
