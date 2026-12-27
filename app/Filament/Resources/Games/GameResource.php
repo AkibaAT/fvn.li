@@ -10,6 +10,7 @@ use App\Filament\Resources\Games\Pages\ListGames;
 use App\Filament\Resources\Games\Pages\ViewGame;
 use App\Filament\Resources\Games\RelationManagers\GameVersionsRelationManager;
 use App\Models\Game;
+use App\Models\Language;
 use App\Services\GameDataSyncService;
 use App\Services\GameMergeService;
 use App\Services\SteamReviewImportService;
@@ -130,8 +131,18 @@ class GameResource extends Resource
                         TextInput::make('custom_tags')
                             ->default('')
                             ->maxLength(255),
-                        TextInput::make('source_language_id')
-                            ->maxLength(3),
+                        Select::make('source_language_id')
+                            ->label('Source Language')
+                            ->options(fn (): array => Language::query()
+                                ->orderBy('ref_name')
+                                ->get(['id', 'ref_name'])
+                                ->mapWithKeys(fn (Language $language): array => [
+                                    $language->id => "{$language->ref_name} ({$language->id})",
+                                ])
+                                ->all())
+                            ->searchable()
+                            ->nullable()
+                            ->exists(Language::class, 'id'),
                     ]),
 
                 Section::make('Pricing & Availability')

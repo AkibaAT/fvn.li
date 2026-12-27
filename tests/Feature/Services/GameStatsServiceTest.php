@@ -464,3 +464,35 @@ it('invalidates dialogue summaries and both comparison caches after replacing or
         ->and($dialogue->getVersionStatistics($to)['total_words'])->toBe(0);
     $this->getJson($url)->assertOk()->assertJsonPath('languages', []);
 });
+
+it('clears stale word frequencies for the version when saving replacement stats', function () {
+    Language::withoutEvents(fn () => Language::firstOrCreate(['id' => 'eng'], [
+        'part2b' => 'eng', 'part2t' => 'eng', 'part1' => 'en', 'scope' => 'I', 'type' => 'L', 'ref_name' => 'English', 'flag_code' => 'gb',
+    ]));
+    Language::withoutEvents(fn () => Language::firstOrCreate(['id' => 'spa'], [
+        'part2b' => 'spa', 'part2t' => 'spa', 'part1' => 'es', 'scope' => 'I', 'type' => 'L', 'ref_name' => 'Spanish', 'flag_code' => 'es',
+    ]));
+    $game = Game::factory()->create(['source_language_id' => 'spa']);
+    $version = GameVersion::factory()->for($game)->create();
+
+    DB::table('version_word_frequencies')->insert([
+        'game_version_id' => $version->id,
+        'iso_code' => 'eng',
+        'word_data' => json_encode([['text' => 'hello', 'value' => 10]]),
+        'calculated_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    app(GameStatsService::class)->saveVersionStats($version, [
+        'languages' => [
+            'default' => [
+                'words' => 25,
+                'blocks' => 3,
+            ],
+        ],
+    ], 'spa', $game);
+
+    expect(DB::table('version_word_frequencies')->where('game_version_id', $version->id)->exists())->toBeFalse()
+        ->and($version->supportedLanguages()->pluck('iso_code')->all())->toBe(['spa']);
+});

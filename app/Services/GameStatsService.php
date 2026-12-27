@@ -486,5 +486,8 @@ class GameStatsService
         $version->languageStats()->delete();
         $version->characterStats()->delete();
         $version->supportedLanguages()->delete();
+        DB::table('version_word_frequencies')
+            ->where('game_version_id', $version->id)
+            ->delete();
     }
 }
