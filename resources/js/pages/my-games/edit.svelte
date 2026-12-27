@@ -27,6 +27,7 @@
         name: string;
         slug: string;
         additional_links?: GameLink[];
+        is_route_map_disabled?: boolean;
         thumb_url?: string | null;
         screenshots?: Array<{
             url: string;
@@ -78,6 +79,7 @@
     }
 
     let links = $derived(editableLinks(game.additional_links ?? []));
+    let isRouteMapDisabled = $derived(Boolean(game.is_route_map_disabled));
 
     let saving = $state(false);
     let formErrors = $state<Record<string, string>>({});
@@ -101,7 +103,7 @@
         formErrors = {};
         saving = true;
         try {
-            await updateMyGameLinks(game.slug, sortedLinks);
+            await updateMyGameLinks(game.slug, sortedLinks, { isRouteMapDisabled });
             if (!(await refreshPage(['game']))) return;
             notify('Changes saved successfully', 'success');
         } catch (e: unknown) {
@@ -127,7 +129,7 @@
 <div class="space-y-8">
     <PageHeader
         title={`Edit ${game.name}`}
-        description="Manage download links and view analytics for your game"
+        description="Manage download links, visibility settings, and analytics for your game"
         backHref={route('my-games.index')}
         backLabel="Back to My Games"
     >
@@ -226,6 +228,27 @@
 
         <div class="mt-4 text-xs text-gray-500 dark:text-gray-400">
             Security: localhost and private IP addresses are blocked. Up to 15 links allowed.
+        </div>
+    </Card>
+
+    <Card variant="glass">
+        <div class="space-y-2">
+            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">Route Map</h2>
+            <label class="flex cursor-pointer items-start gap-3">
+                <input
+                    type="checkbox"
+                    bind:checked={isRouteMapDisabled}
+                    disabled={saving}
+                    class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700"
+                />
+                <span>
+                    <span class="block text-sm font-medium text-gray-900 dark:text-white">Hide route map from public visitors</span>
+                    <span class="mt-0.5 block text-xs text-gray-600 dark:text-gray-400">
+                        Hides the Route Map button and blocks public access to the route map page for this game (useful if your game relies on
+                        secrets). Stored route data is kept so you can re-enable it anytime, and you can still view it while signed in.
+                    </span>
+                </span>
+            </label>
         </div>
     </Card>
 

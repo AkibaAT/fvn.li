@@ -108,6 +108,7 @@ export interface RouteMapPageProps {
         version: string;
     }>;
     routeGraph: RouteGraphData;
+    isRouteMapDisabled?: boolean;
     canInspectFullRouteMap: boolean;
     includeUnreachable: boolean;
     availableLanguages: string[];

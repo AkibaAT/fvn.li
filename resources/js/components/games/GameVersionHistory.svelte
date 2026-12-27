@@ -21,6 +21,8 @@
         pagination,
         canBrowseLatestDialogue,
         latestVersionHasRouteMap,
+        canViewRouteMaps = true,
+        isRouteMapDisabled = false,
         versionCharacterCounts,
         versionHasFileStats,
         versionHasRouteData,
@@ -51,6 +53,8 @@
         pagination: PaginationMeta;
         canBrowseLatestDialogue: boolean;
         latestVersionHasRouteMap: boolean;
+        canViewRouteMaps?: boolean;
+        isRouteMapDisabled?: boolean;
         versionCharacterCounts: Record<number, number>;
         versionHasFileStats: Record<number, boolean>;
         versionHasRouteData: Record<number, boolean>;
@@ -104,7 +108,7 @@
                         href={route('games.route-map', { game: gameSlug })}
                         class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold tracking-widest text-gray-700 uppercase transition hover:bg-gray-50 focus:border-gray-500 focus:ring focus:ring-gray-300 focus:outline-none active:bg-gray-100 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                     >
-                        Route Map
+                        {isRouteMapDisabled ? 'Route Map (Hidden)' : 'Route Map'}
                     </a>
                 {/if}
             </div>
@@ -230,12 +234,12 @@
                                 {/if}
                             </Button>
                         {/if}
-                        {#if versionHasRouteData[version.id] === true || version.has_route_data === true}
+                        {#if canViewRouteMaps && (versionHasRouteData[version.id] === true || version.has_route_data === true)}
                             <a
                                 href={route('games.route-map', { game: gameSlug }) + '?version_id=' + version.id}
                                 class="inline-flex items-center text-sm text-blue-600 hover:underline dark:text-blue-400"
                             >
-                                Route Map
+                                {isRouteMapDisabled ? 'Route Map (Hidden)' : 'Route Map'}
                             </a>
                         {/if}
                         {#if versionHasFileStats[version.id]}

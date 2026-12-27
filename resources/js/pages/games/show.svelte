@@ -73,7 +73,6 @@
             ? (versionCharacterCounts[game.latest_version.id] ?? 0) > 0 && versionHasDialogueLines[game.latest_version.id] === true
             : false,
     );
-    const latestVersionHasRouteMap = $derived(game.latest_version ? versionHasRouteData[game.latest_version.id] === true : false);
     const canBrowseLatestDialogue = $derived(Boolean(game.latest_version && !game.is_paid && latestVersionHasDialogue));
 
     // State
@@ -99,6 +98,8 @@
     let visitorViewMode = $state<'custom' | 'original'>('original');
     let previewingVisitorView = $state(false);
     let isUploadingThumbnail = $state(false);
+    const canViewRouteMaps = $derived(!game.is_route_map_disabled || (editPermissions.canEdit && !previewingVisitorView));
+    const latestVersionHasRouteMap = $derived(canViewRouteMaps && game.latest_version ? versionHasRouteData[game.latest_version.id] === true : false);
     const currentScreenshots = $derived(editPermissions.canEdit && !previewingVisitorView ? customScreenshots : visitorScreenshots);
 
     function customScreenshotsForEditor(): Screenshot[] {
@@ -615,6 +616,8 @@
     pagination={versionsPagination}
     {canBrowseLatestDialogue}
     {latestVersionHasRouteMap}
+    {canViewRouteMaps}
+    isRouteMapDisabled={Boolean(game.is_route_map_disabled)}
     {versionCharacterCounts}
     {versionHasFileStats}
     {versionHasRouteData}

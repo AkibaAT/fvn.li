@@ -95,6 +95,7 @@ class Game extends Model
         'steam_languages' => null,
         'steam_user_tags' => null,
         'is_stats_extraction_disabled' => false,
+        'is_route_map_disabled' => false,
         'delisted_at' => null,
         'delisted_reason' => null,
     ];
@@ -140,6 +141,7 @@ class Game extends Model
         'is_paid',
         'has_demo',
         'is_stats_extraction_disabled',
+        'is_route_map_disabled',
         'additional_links',
         'screenshots',
         'optimized_thumbnails',
@@ -312,6 +314,11 @@ class Game extends Model
         return ! $this->is_paid && ! $this->isDelisted();
     }
 
+    public function canViewRouteMap(?User $user): bool
+    {
+        return ! $this->is_route_map_disabled || $this->canUserEdit($user);
+    }
+
     public function resolveRouteBinding($value, $field = null): Game
     {
         $field = $field ?: $this->getRouteKeyName();
@@ -422,6 +429,7 @@ class Game extends Model
             'is_paid' => 'boolean',
             'has_demo' => 'boolean',
             'is_stats_extraction_disabled' => 'boolean',
+            'is_route_map_disabled' => 'boolean',
             'is_moderation_hidden' => 'boolean',
             'optimized_thumbnails' => 'array',
             'supported_languages' => 'collection',

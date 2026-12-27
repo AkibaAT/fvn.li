@@ -23,7 +23,7 @@
         type VisualRouteEdge,
     } from '@/utils/route-map';
     import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-    import { router } from '@inertiajs/svelte';
+    import { Link, router } from '@inertiajs/svelte';
     import { untrack } from 'svelte';
 
     const getColorMode = (): 'light' | 'dark' =>
@@ -48,6 +48,7 @@
         currentVersion,
         gameVersions,
         routeGraph: initialGraph,
+        isRouteMapDisabled = false,
         canInspectFullRouteMap,
         includeUnreachable: initialIncludeUnreachable,
         availableLanguages,
@@ -762,6 +763,18 @@
 </script>
 
 <SeoHead {metaTags} />
+
+{#if isRouteMapDisabled}
+    <div
+        role="status"
+        class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+    >
+        <span>This route map is hidden from public visitors and is only visible to game owners and admins.</span>
+        <Link href={route('my-games.edit', { game: game.slug })} class="font-medium underline hover:text-amber-700 dark:hover:text-amber-100">
+            Manage Game
+        </Link>
+    </div>
+{/if}
 
 {#if graphError}
     <div role="alert" class="flex items-center gap-3 bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">

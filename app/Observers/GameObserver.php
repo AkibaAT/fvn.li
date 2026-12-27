@@ -11,6 +11,7 @@ use App\Models\Game;
 use App\Services\Discord\DiscordCatalogMessageSyncService;
 use App\Services\EdgeCache;
 use App\Services\GameFilterService;
+use App\Services\GamePageCacheService;
 use App\Services\GameStatsService;
 use App\Services\HomePageCacheService;
 use App\Services\MultiServerNotificationService;
@@ -154,6 +155,10 @@ class GameObserver
 
         if ($game->wasChanged('source_language_id')) {
             GameStatsService::clearCache($game->id);
+        }
+
+        if ($game->wasChanged('is_route_map_disabled')) {
+            GamePageCacheService::invalidate($game->id);
         }
 
         if ($game->wasChanged('is_stats_extraction_disabled')) {

@@ -11,12 +11,22 @@ export interface MyGameLink {
     release_at?: string | null;
 }
 
-export async function updateMyGameLinks(gameSlug: string, links: MyGameLink[]): Promise<MyGameLink[]> {
+export interface UpdateMyGameOptions {
+    isRouteMapDisabled?: boolean;
+}
+
+export async function updateMyGameLinks(gameSlug: string, links: MyGameLink[], options?: UpdateMyGameOptions): Promise<MyGameLink[]> {
+    const payload: Record<string, unknown> = {
+        links: links.map((link) => ({ ...link, release_at: localDateTimeToUtc(link.release_at) })),
+    };
+
+    if (options?.isRouteMapDisabled !== undefined) {
+        payload.is_route_map_disabled = options.isRouteMapDisabled;
+    }
+
     const { data } = await http.put<{ success?: boolean; message?: string; links: MyGameLink[] }>(
         route('browser-api.my-games.update', { game: gameSlug }),
-        {
-            links: links.map((link) => ({ ...link, release_at: localDateTimeToUtc(link.release_at) })),
-        },
+        payload,
     );
     if (!data.success) throw new Error(data.message || 'Failed to save changes');
     return data.links;

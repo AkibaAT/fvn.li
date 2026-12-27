@@ -72,12 +72,14 @@ class GamesVersionController extends Controller
                 $versionHasFileStats[$versionId] = isset($fileStatsVersionIds[$versionId]);
             }
 
-            $routeDataVersionIds = GameVersion::query()
-                ->whereKey($versionIds)
-                ->withCurrentRouteGraph()
-                ->pluck('id')
-                ->flip()
-                ->all();
+            if ($game->canViewRouteMap($request->user())) {
+                $routeDataVersionIds = GameVersion::query()
+                    ->whereKey($versionIds)
+                    ->withCurrentRouteGraph()
+                    ->pluck('id')
+                    ->flip()
+                    ->all();
+            }
 
             if ($game->canUserEdit($request->user())) {
                 try {

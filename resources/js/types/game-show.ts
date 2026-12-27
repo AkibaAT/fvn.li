@@ -164,6 +164,7 @@ interface Game {
     custom_css?: string;
     custom_tags?: string;
     is_visible?: boolean;
+    is_route_map_disabled?: boolean;
     created_at: string;
     updated_at: string;
     tags?: Tag[];

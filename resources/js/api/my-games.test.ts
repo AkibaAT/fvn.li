@@ -41,6 +41,21 @@ describe('updateMyGameLinks', () => {
         http.put.mockResolvedValueOnce({ data: { success: false } });
         await expect(updateMyGameLinks('my-vn', [])).rejects.toThrow('Failed to save changes');
     });
+
+    test('includes is_route_map_disabled only when provided', async () => {
+        http.put.mockResolvedValueOnce({ data: { success: true, links: [] } });
+        await updateMyGameLinks('my-vn', [], { isRouteMapDisabled: true });
+        expect(http.put).toHaveBeenLastCalledWith('/browser-api.my-games.update', {
+            links: [],
+            is_route_map_disabled: true,
+        });
+
+        http.put.mockResolvedValueOnce({ data: { success: true, links: [] } });
+        await updateMyGameLinks('my-vn', []);
+        expect(http.put).toHaveBeenLastCalledWith('/browser-api.my-games.update', {
+            links: [],
+        });
+    });
 });
 
 describe('uploadMyGameScreenshots', () => {

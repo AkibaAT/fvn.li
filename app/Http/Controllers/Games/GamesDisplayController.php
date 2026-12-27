@@ -256,6 +256,11 @@ class GamesDisplayController extends Controller
             $versionCharacterCounts = $characterCounts;
         }
 
+        $isAdmin = $viewer && $viewer->is_admin;
+        $isOwner = $viewer && ! $isAdmin && $viewer->ownsGame($game);
+        $canEdit = $isOwner || $isAdmin;
+        $canViewRouteMap = $game->canViewRouteMap($viewer);
+
         $versionHasFileStats = [];
         $versionHasDialogueLines = [];
         $versionHasRouteData = [];
@@ -271,13 +276,9 @@ class GamesDisplayController extends Controller
             foreach ($versionCapabilities as $version) {
                 $versionHasFileStats[$version->id] = (bool) $version->has_file_stats;
                 $versionHasDialogueLines[$version->id] = (bool) $version->has_dialogue_lines;
-                $versionHasRouteData[$version->id] = (bool) $version->has_route_data;
+                $versionHasRouteData[$version->id] = $canViewRouteMap && (bool) $version->has_route_data;
             }
         }
-
-        $isAdmin = $viewer && $viewer->is_admin;
-        $isOwner = $viewer && ! $isAdmin && $viewer->ownsGame($game);
-        $canEdit = $isOwner || $isAdmin;
         $versionOptimizedArchiveAvailability = [];
         if ($canEdit && $gameVersions->getCollection()->isNotEmpty()) {
             try {

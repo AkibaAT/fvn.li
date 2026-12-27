@@ -284,3 +284,110 @@ test('bounds version pagination for negative and excessive page sizes', function
     $this->getJson(route('browser-api.games.versions', ['game' => $game->id, 'perPage' => $requested]))
         ->assertOk()->assertJsonPath('versions.per_page', $expected);
 })->with([[-1, 1], [100000, 50]]);
+
+test('disabled route map is hidden from visitors and still visible to owners and admins', function () {
+    config()->set('scout.driver', 'null');
+    config()->set('fvn.game_page_cache_ttl', 300);
+
+    $owner = User::factory()->create();
+    $owner->socialAccounts()->create([
+        'provider_name' => 'itchio',
+        'provider_id' => 'owner-route-map',
+        'provider_data' => [
+            'username' => 'secretdev',
+            'url' => 'https://secretdev.itch.io',
+        ],
+        'itchio_game_ids' => [777001],
+    ]);
+    $admin = User::factory()->create(['is_admin' => true]);
+    $visitor = User::factory()->create();
+
+    $game = Game::withoutEvents(fn () => Game::factory()->create([
+        'itch_id' => 777001,
+        'slug' => 'secret-route-map-vn',
+        'is_visible' => true,
+        'is_route_map_disabled' => false,
+        'url' => ['itch_io' => 'https://secretdev.itch.io/secret-route-map-vn'],
+    ]));
+    $version = GameVersion::withoutEvents(fn () => GameVersion::factory()->for($game)->create([
+        'version' => '1.0.0',
+        'is_latest' => true,
+    ]));
+    VersionRouteLabel::create([
+        'game_version_id' => $version->id,
+        'name' => 'start',
+        'file_path' => 'game/script.rpy',
+        'line_number' => 1,
+        'is_ending' => true,
+    ]);
+    app(RouteGraphService::class)->computeAndStore($version);
+
+    // Prime the public game page cache while route map is enabled
+    $enabledPage = $this->get(route('games.show', $game));
+    $enabledPage->assertOk();
+    expect($enabledPage->viewData('page')['props']['versionHasRouteData'][$version->id])->toBeTrue();
+
+    // Disable route map — observer should invalidate cached game page
+    $game->update(['is_route_map_disabled' => true]);
+
+    // Guests and unrelated users get 404 on route map endpoints
+    $this->get(route('games.route-map', $game))->assertNotFound();
+    $this->getJson(route('browser-api.games.version.route-graph', [
+        'game' => $game->slug,
+        'version' => $version->id,
+    ]))->assertNotFound();
+    $this->postJson(route('browser-api.games.version.parse-save', [
+        'game' => $game->slug,
+        'version' => $version->id,
+    ]), [
+        'file' => makeRouteMapSaveUpload('persistent.gz', gzencode('')),
+    ])->assertNotFound();
+
+    $this->actingAs($visitor)->get(route('games.route-map', $game))->assertNotFound();
+
+    // Public game page and paginated versions hide route data
+    $disabledGuestPage = $this->app['auth']->guard()->logout() ?? $this->get(route('games.show', $game));
+    $disabledGuestPage->assertOk();
+    expect($disabledGuestPage->viewData('page')['props']['versionHasRouteData'][$version->id])->toBeFalse();
+
+    $this->getJson(route('browser-api.games.versions', ['game' => $game->id]))
+        ->assertOk()
+        ->assertJsonPath('versions.data.0.has_route_data', false);
+
+    // Owner still has full access to view the hidden route map and parse saves
+    $ownerPage = $this->actingAs($owner)->get(route('games.route-map', $game));
+    $ownerPage->assertOk();
+    expect($ownerPage->viewData('page')['props']['isRouteMapDisabled'])->toBeTrue();
+
+    $this->actingAs($owner)->getJson(route('browser-api.games.version.route-graph', [
+        'game' => $game->slug,
+        'version' => $version->id,
+    ]))->assertOk();
+
+    $this->actingAs($owner)->postJson(route('browser-api.games.version.parse-save', [
+        'game' => $game->slug,
+        'version' => $version->id,
+    ]), [
+        'file' => makeRouteMapSaveUpload('persistent.gz', gzencode('')),
+    ])->assertOk();
+
+    $ownerShow = $this->actingAs($owner)->get(route('games.show', $game));
+    $ownerShow->assertOk();
+    expect($ownerShow->viewData('page')['props']['versionHasRouteData'][$version->id])->toBeTrue();
+
+    $this->actingAs($owner)->getJson(route('browser-api.games.versions', ['game' => $game->id]))
+        ->assertOk()
+        ->assertJsonPath('versions.data.0.has_route_data', true);
+
+    // Admin also retains access
+    $this->actingAs($admin)->get(route('games.route-map', $game))->assertOk();
+
+    // Re-enabling restores public access immediately
+    $game->update(['is_route_map_disabled' => false]);
+    $this->app['auth']->guard()->logout();
+
+    $this->get(route('games.route-map', $game))->assertOk();
+    $reenabledShow = $this->get(route('games.show', $game));
+    $reenabledShow->assertOk();
+    expect($reenabledShow->viewData('page')['props']['versionHasRouteData'][$version->id])->toBeTrue();
+});

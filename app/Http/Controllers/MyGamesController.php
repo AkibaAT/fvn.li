@@ -99,6 +99,7 @@ class MyGamesController extends Controller
                 'name' => $game->name,
                 'slug' => $game->slug,
                 'additional_links' => $editableLinks,
+                'is_route_map_disabled' => (bool) $game->is_route_map_disabled,
             ],
             'platforms' => $platforms,
             'clickStats' => $clickStats,
@@ -128,6 +129,7 @@ class MyGamesController extends Controller
     {
         $request->validate([
             'timezone_offset' => 'nullable|numeric|between:-14,14',
+            'is_route_map_disabled' => 'sometimes|boolean',
             'links' => 'nullable|array|max:15',
             'links.*.name' => 'required|string|max:100',
             'links.*.url' => [
@@ -249,14 +251,21 @@ class MyGamesController extends Controller
             ];
         }
 
-        $game->update([
+        $updateData = [
             'additional_links' => $processedLinks,
-        ]);
+        ];
+
+        if ($request->has('is_route_map_disabled')) {
+            $updateData['is_route_map_disabled'] = $request->boolean('is_route_map_disabled');
+        }
+
+        $game->update($updateData);
 
         return response()->json([
             'success' => true,
             'message' => 'Links updated successfully.',
             'links' => $processedLinks,
+            'is_route_map_disabled' => (bool) $game->is_route_map_disabled,
         ]);
     }
 

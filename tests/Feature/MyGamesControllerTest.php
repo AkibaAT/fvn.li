@@ -727,3 +727,67 @@ test('reordering enables custom screenshots and rejects lossy ordering', functio
         ->and($game->fresh()->has_custom_page)->toBeTrue();
     expect(fn () => $service->reorderScreenshots($game, $user, [0]))->toThrow(ValidationException::class);
 });
+
+test('game owner can view and toggle is_route_map_disabled from my games edit', function () {
+    $owner = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $game = Game::factory()->create([
+        'itch_id' => 555001,
+        'slug' => 'toggle-route-map-vn',
+        'is_visible' => true,
+        'is_route_map_disabled' => false,
+        'url' => ['itch_io' => 'https://toggled.itch.io/toggle-route-map-vn'],
+    ]);
+    SocialAccount::factory()->create([
+        'user_id' => $owner->id,
+        'provider_name' => 'itchio',
+        'provider_data' => [
+            'username' => 'toggled',
+            'url' => 'https://toggled.itch.io',
+        ],
+        'itchio_game_ids' => [555001],
+    ]);
+
+    $this->actingAs($owner)
+        ->withHeaders(myGamesInertiaHeaders())
+        ->get(route('my-games.edit', $game))
+        ->assertOk()
+        ->assertJsonPath('props.game.is_route_map_disabled', false);
+
+    // Non-owner cannot update
+    $this->actingAs($otherUser)
+        ->putJson(route('browser-api.my-games.update', $game), [
+            'links' => [],
+            'is_route_map_disabled' => true,
+        ])
+        ->assertForbidden();
+
+    // Owner enables hiding
+    $this->actingAs($owner)
+        ->putJson(route('browser-api.my-games.update', $game), [
+            'links' => [],
+            'is_route_map_disabled' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('is_route_map_disabled', true);
+    expect($game->fresh()->is_route_map_disabled)->toBeTrue();
+
+    // Omitting is_route_map_disabled preserves the current setting
+    $this->actingAs($owner)
+        ->putJson(route('browser-api.my-games.update', $game), [
+            'links' => [],
+        ])
+        ->assertOk()
+        ->assertJsonPath('is_route_map_disabled', true);
+    expect($game->fresh()->is_route_map_disabled)->toBeTrue();
+
+    // Owner re-enables public route map
+    $this->actingAs($owner)
+        ->putJson(route('browser-api.my-games.update', $game), [
+            'links' => [],
+            'is_route_map_disabled' => false,
+        ])
+        ->assertOk()
+        ->assertJsonPath('is_route_map_disabled', false);
+    expect($game->fresh()->is_route_map_disabled)->toBeFalse();
+});

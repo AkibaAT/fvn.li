@@ -122,6 +122,10 @@ class GameResource extends Resource
                             ->label('Skip stats extraction')
                             ->helperText('Disable word count, dialogue, and route graph extraction for games with unsupported script formats.')
                             ->default(false),
+                        Toggle::make('is_route_map_disabled')
+                            ->label('Hide route map from visitors')
+                            ->helperText('Hide the public route map for this game (e.g. to avoid spoiling secrets). Stored route data is kept and remains visible to the game owner and admins.')
+                            ->default(false),
                     ]),
 
                 Section::make('Additional Information')
@@ -261,6 +265,11 @@ class GameResource extends Resource
                 IconColumn::make('is_stats_extraction_disabled')
                     ->boolean()
                     ->label('Stats Disabled')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                IconColumn::make('is_route_map_disabled')
+                    ->boolean()
+                    ->label('Route Map Hidden')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('initially_published_at')

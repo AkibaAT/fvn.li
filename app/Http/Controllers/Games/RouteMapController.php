@@ -28,6 +28,7 @@ class RouteMapController extends Controller
         $game->load(['gameVersions']);
         $game->append('tags_list');
         $canEdit = $game->canUserEdit($request->user());
+        abort_unless($game->canViewRouteMap($request->user()), 404);
 
         $versionId = $request->query('version_id');
         $version = $versionId
@@ -69,6 +70,7 @@ class RouteMapController extends Controller
             ],
             'gameVersions' => $gameVersions,
             'routeGraph' => $graphData,
+            'isRouteMapDisabled' => (bool) $game->is_route_map_disabled,
             'canInspectFullRouteMap' => $canInspectFullRouteMap,
             'includeUnreachable' => $includeUnreachable,
             'availableLanguages' => $availableLanguages,
@@ -83,6 +85,7 @@ class RouteMapController extends Controller
     public function getRouteGraph(Game $game, GameVersion $version, Request $request): JsonResponse
     {
         abort_unless((int) $version->game_id === (int) $game->id, 404);
+        abort_unless($game->canViewRouteMap($request->user()), 404);
 
         $includeUnreachable = $game->canUserEdit($request->user()) && $request->boolean('include_unreachable');
 
@@ -98,6 +101,7 @@ class RouteMapController extends Controller
     public function parseSaveFile(Game $game, GameVersion $version, Request $request): JsonResponse
     {
         abort_unless((int) $version->game_id === (int) $game->id, 404);
+        abort_unless($game->canViewRouteMap($request->user()), 404);
 
         $request->validate([
             'file' => ['required', 'file', 'max:' . RenpySaveParser::MAX_UPLOAD_KIB],
