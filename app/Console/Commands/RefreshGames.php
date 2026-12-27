@@ -6,9 +6,12 @@ namespace App\Console\Commands;
 
 use App\Console\Traits\SelectsGames;
 use App\Models\Game;
+use App\Models\GameVersion;
+use App\Models\ProcessedEvent;
 use App\Services\GameArchiveService;
 use App\Services\GameDataSyncService;
 use App\Services\ItchHttpClientService;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Container\BindingResolutionException;
@@ -16,6 +19,8 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
+use Throwable;
 
 class RefreshGames extends Command
 {
@@ -127,6 +132,11 @@ class RefreshGames extends Command
                 $game->error = null;
                 $originalThumbUrl = $game->thumb_url;
                 $originalScreenshots = $game->screenshots;
+                $previousPageUpdatedAt = $game->itch_page_updated_at?->copy();
+                /** @var GameVersion|null $previousLatestVersion */
+                $previousLatestVersion = $game->latestVersion;
+                $autoTriggeredByPageUpdate = false;
+                $pendingPageUpdatedAt = null;
 
                 $needsVersionRefresh = $this->option('update-version');
                 if (! $needsVersionRefresh && ($this->option('update-metadata') || $this->option('update-info'))) {
@@ -152,7 +162,7 @@ class RefreshGames extends Command
                     );
 
                     $this->info('  Waiting 10 seconds for rate limiting...');
-                    sleep(10);
+                    Sleep::for(10)->seconds();
                 }
 
                 // Refresh metadata if requested
@@ -160,8 +170,31 @@ class RefreshGames extends Command
                     $this->info('Refreshing metadata (tags, ratings, descriptions, screenshots, game jams)...');
 
                     $itchClient->executeWithRetry(
-                        function () use ($game, $originalThumbUrl, $originalScreenshots, $syncService) {
+                        function () use (
+                            $game,
+                            $originalThumbUrl,
+                            $originalScreenshots,
+                            $syncService,
+                            $previousPageUpdatedAt,
+                            $previousLatestVersion,
+                            &$needsVersionRefresh,
+                            &$autoTriggeredByPageUpdate,
+                            &$pendingPageUpdatedAt
+                        ) {
                             $syncService->refreshMetadata($game, $originalThumbUrl, $originalScreenshots);
+
+                            $detectedPageUpdatedAt = $game->itch_page_updated_at?->copy();
+                            if (! $needsVersionRefresh && ! $game->delisted_at && $detectedPageUpdatedAt !== null) {
+                                if ($detectedPageUpdatedAt->gt(now()->subHours(2))) {
+                                    $game->itch_page_updated_at = $previousPageUpdatedAt;
+                                } elseif ($this->shouldRefreshVersionForPageUpdate($game, $previousPageUpdatedAt, $detectedPageUpdatedAt, $previousLatestVersion)) {
+                                    $needsVersionRefresh = true;
+                                    $autoTriggeredByPageUpdate = true;
+                                    $pendingPageUpdatedAt = $detectedPageUpdatedAt;
+                                    $game->itch_page_updated_at = $previousPageUpdatedAt;
+                                }
+                            }
+
                             $game->save();
                         },
                         'Metadata',
@@ -169,8 +202,12 @@ class RefreshGames extends Command
                         fn (string $op, string $error) => $this->error("  Error updating {$op}: {$error}")
                     );
 
+                    if ($autoTriggeredByPageUpdate && $pendingPageUpdatedAt !== null) {
+                        $this->info("Auto-enabling version refresh (itch.io page updated at {$pendingPageUpdatedAt->toDateTimeString()} UTC)");
+                    }
+
                     $this->info('  Waiting 10 seconds for rate limiting...');
-                    sleep(10);
+                    Sleep::for(10)->seconds();
                 }
 
                 // Refresh version if requested or auto-enabled
@@ -178,8 +215,8 @@ class RefreshGames extends Command
                     $this->info('Refreshing version information...');
 
                     $itchClient->executeWithRetry(
-                        function () use ($game, $force, $syncService) {
-                            $latestVersion = DB::transaction(function () use ($game, $force, $syncService) {
+                        function () use ($game, $force, $syncService, $autoTriggeredByPageUpdate, $pendingPageUpdatedAt, $previousLatestVersion) {
+                            $latestVersion = DB::transaction(function () use ($game, $force, $syncService, $autoTriggeredByPageUpdate, $pendingPageUpdatedAt, $previousLatestVersion) {
                                 $syncService->refreshVersion($game, $force);
                                 $game->save();
 
@@ -193,6 +230,28 @@ class RefreshGames extends Command
                                         ->update(['is_latest' => false]);
                                     $latestVersion->is_latest = true;
                                     $latestVersion->save();
+                                }
+
+                                if ($autoTriggeredByPageUpdate && $pendingPageUpdatedAt !== null) {
+                                    $game->itch_page_updated_at = $pendingPageUpdatedAt;
+
+                                    if ($latestVersion && $latestVersion->id !== $previousLatestVersion?->id && ! $game->is_feedless) {
+                                        $publishedAt = $latestVersion->published_at;
+                                        if ($publishedAt !== null
+                                            && $publishedAt->lte(now()->subHours(2))
+                                            && ProcessedEvent::query()->where('created_at', '>=', $publishedAt->copy()->addHours(2))->exists()) {
+                                            $game->is_feedless = true;
+                                            Log::info('Auto-flagged game as feedless after detecting missed update during metadata refresh', [
+                                                'game_id' => $game->id,
+                                                'game_name' => $game->name,
+                                                'version_id' => $latestVersion->id,
+                                                'version' => $latestVersion->version,
+                                                'published_at' => $publishedAt->toIso8601String(),
+                                            ]);
+                                        }
+                                    }
+
+                                    $game->save();
                                 }
 
                                 return $latestVersion;
@@ -212,7 +271,7 @@ class RefreshGames extends Command
                     );
 
                     $this->info('  Waiting 10 seconds for rate limiting...');
-                    sleep(10);
+                    Sleep::for(10)->seconds();
                 }
 
                 $this->info("Successfully refreshed {$game->name}");
@@ -235,5 +294,46 @@ class RefreshGames extends Command
         $this->info("\nRefresh process completed");
 
         return $hadErrors ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function shouldRefreshVersionForPageUpdate(
+        Game $game,
+        ?Carbon $previousPageUpdatedAt,
+        Carbon $detectedPageUpdatedAt,
+        ?GameVersion $previousLatestVersion
+    ): bool {
+        if ($previousPageUpdatedAt !== null && ! $detectedPageUpdatedAt->gt($previousPageUpdatedAt)) {
+            return false;
+        }
+
+        $latestKnownAt = $this->latestKnownUploadTimestamp($game, $previousLatestVersion);
+        if ($latestKnownAt === null) {
+            return true;
+        }
+
+        return $detectedPageUpdatedAt->gt($latestKnownAt->copy()->addMinutes(15));
+    }
+
+    private function latestKnownUploadTimestamp(Game $game, ?GameVersion $previousLatestVersion): ?Carbon
+    {
+        $latestKnownAt = $previousLatestVersion?->published_at?->copy();
+
+        foreach ($game->uploads ?? [] as $upload) {
+            if (! is_array($upload) || empty($upload['updated_at'])) {
+                continue;
+            }
+
+            try {
+                $uploadUpdatedAt = Carbon::parse((string) $upload['updated_at'])->utc();
+            } catch (Throwable) {
+                continue;
+            }
+
+            if ($latestKnownAt === null || $uploadUpdatedAt->gt($latestKnownAt)) {
+                $latestKnownAt = $uploadUpdatedAt;
+            }
+        }
+
+        return $latestKnownAt;
     }
 }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Game;
+use Carbon\Carbon;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class ItchGameMetadataRefresher
 {
@@ -80,6 +82,7 @@ class ItchGameMetadataRefresher
             match ($label) {
                 'Tags' => $game->syncTagsFromString($value),
                 'Author', 'Authors' => $this->syncAuthors($game, $cells[1]),
+                'Updated' => $this->syncPageUpdatedAt($game, $cells[1]),
                 default => null,
             };
         }
@@ -97,5 +100,20 @@ class ItchGameMetadataRefresher
         }
 
         $game->authors = implode(',<br>', $links);
+    }
+
+    private function syncPageUpdatedAt(Game $game, mixed $updatedCell): void
+    {
+        $title = trim((string) ($updatedCell->querySelector('abbr[title]')?->getAttribute('title') ?? ''));
+        if ($title === '') {
+            return;
+        }
+
+        try {
+            $normalized = str_replace(' @ ', ' ', $title);
+            $game->itch_page_updated_at = Carbon::parse($normalized, 'UTC')->utc();
+        } catch (Throwable) {
+            return;
+        }
     }
 }
