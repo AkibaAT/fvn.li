@@ -15,6 +15,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 class ProcessFeed extends Command
@@ -63,6 +64,7 @@ class ProcessFeed extends Command
             }
 
             $lastProcessed = ProcessedEvent::query()
+                ->when($currentPage !== null, fn ($query) => $query->where('event_id', '<', $currentPage))
                 ->orderBy('event_id', 'desc')
                 ->first();
             $lastEventId = $lastProcessed?->event_id;
@@ -93,7 +95,7 @@ class ProcessFeed extends Command
                 );
 
                 $this->info("\nWaiting 30 seconds before next page...");
-                sleep(30); // Rate limiting between pages
+                Sleep::for(30)->seconds(); // Rate limiting between pages
             }
 
             $this->info("\nFeed processing completed. Processed {$this->processedCount} events, skipped {$this->skippedCount} events.");
@@ -150,11 +152,6 @@ class ProcessFeed extends Command
 
                 return null;
             }
-
-            ImportState::updateOrCreate(
-                ['type' => self::IMPORT_STATE_TYPE],
-                ['last_processed_id' => $eventId]
-            );
 
             $gameId = null;
             $gameTitle = null;
@@ -214,6 +211,11 @@ class ProcessFeed extends Command
             $this->output->write('+');
             $this->processedCount++;
             $this->processGameUpdate($eventId, $gameId);
+
+            ImportState::updateOrCreate(
+                ['type' => self::IMPORT_STATE_TYPE],
+                ['last_processed_id' => $eventId]
+            );
         }
 
         return $nextPage;
@@ -267,7 +269,7 @@ class ProcessFeed extends Command
             $gameElapsed = round(microtime(true) - $gameStartTime, 2);
             $this->info("[TIMING] Total game update took {$gameElapsed}s");
 
-            sleep(10); // Rate limiting between games
+            Sleep::for(10)->seconds(); // Rate limiting between games
         } catch (Exception $e) {
             DB::rollBack();
             $this->error("Error updating game {$gameId}: " . $e->getMessage());

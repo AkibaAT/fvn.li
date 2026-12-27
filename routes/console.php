@@ -15,7 +15,7 @@ Artisan::command('inspire', function () {
 Schedule::command('sitemap:generate')->daily()->withoutOverlapping(120)->runInBackground();
 Schedule::command('ratings:import')->everyFifteenMinutes()->withoutOverlapping(30)->runInBackground();
 Schedule::command('ratings:refresh-stats')->everyFiveMinutes()->withoutOverlapping(15);
-Schedule::command('feed:process')->everyFifteenMinutes()->withoutOverlapping(30)->runInBackground();
+Schedule::command('feed:process')->everyFifteenMinutes()->withoutOverlapping(120)->runInBackground();
 Schedule::command('games:retry-stats')->everyFifteenMinutes()->withoutOverlapping(30)->runInBackground();
 Schedule::command('games:refresh', ['--all', '--update-metadata', '--update-info'])
     ->dailyAt('20:00')

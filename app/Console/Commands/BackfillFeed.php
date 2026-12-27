@@ -15,12 +15,14 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 class BackfillFeed extends Command
 {
     protected $signature = 'feed:backfill
-        {--months=6 : Number of months to backfill (default: 6)}';
+        {--months=6 : Number of months to backfill (default: 6)}
+        {--days= : Number of days to backfill (overrides --months)}';
 
     protected $description = 'Backfill missed feed events from the past N months';
 
@@ -50,8 +52,26 @@ class BackfillFeed extends Command
     {
         Config::set('scout.queue', false);
 
-        $months = (int) $this->option('months');
-        $this->cutoffDate = Carbon::now()->subMonths($months);
+        $daysOption = $this->option('days');
+        if ($daysOption !== null && $daysOption !== '') {
+            $days = filter_var($daysOption, FILTER_VALIDATE_INT);
+            if ($days === false || $days < 1) {
+                $this->error('The --days option must be a positive integer.');
+
+                return 1;
+            }
+
+            $this->cutoffDate = Carbon::now()->subDays($days);
+        } else {
+            $months = filter_var($this->option('months'), FILTER_VALIDATE_INT);
+            if ($months === false || $months < 1) {
+                $this->error('The --months option must be a positive integer.');
+
+                return 1;
+            }
+
+            $this->cutoffDate = Carbon::now()->subMonths($months);
+        }
 
         $this->info("Starting feed backfill for events since {$this->cutoffDate->format('Y-m-d')}");
         $this->info('+ = processed event, . = skipped event (already processed newer), x = skipped (before cutoff date)');
@@ -95,7 +115,7 @@ class BackfillFeed extends Command
                 $currentPage = $nextPage;
 
                 $this->info("\nWaiting 30 seconds before next page...");
-                sleep(30); // Rate limiting between pages
+                Sleep::for(30)->seconds(); // Rate limiting between pages
             }
 
             $this->info("\nFeed backfill completed. Processed {$this->processedCount} events, skipped {$this->skippedCount} events.");

@@ -25,6 +25,7 @@ use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -524,4 +525,233 @@ HTML,
         ->toBe([null, false])
         ->and(ProcessedEvent::query()->where('event_id', 7001)->exists())->toBeFalse()
         ->and($game->fresh()->error)->toBeNull();
+});
+
+function feedPostEventHtml(int $eventId, int $gameId, string $title = 'Game', string $time = '2026-12-26 12:00:00'): string
+{
+    return <<<HTML
+<div class="event_row">
+    <span class="like_btn" data-like_url="https://itch.io/post/{$eventId}/like"></span>
+    <a class="event_time" title="{$time}">recent</a>
+    <div class="game_cell" data-game_id="{$gameId}"><a class="game_link" href="https://dev.itch.io/game-{$gameId}"></a></div>
+    <div class="object_short_summary"><a href="https://dev.itch.io/game-{$gameId}">{$title}</a></div>
+</div>
+HTML;
+}
+
+it('resumes an interrupted feed catch-up across multiple pages down to the pre-outage watermark', function () {
+    Sleep::fake();
+
+    $preOutageGame = Game::factory()->create(['itch_id' => 1001, 'is_visible' => true]);
+    $game250 = Game::factory()->create(['itch_id' => 2501, 'is_visible' => true]);
+    $game200 = Game::factory()->create(['itch_id' => 2001, 'is_visible' => true]);
+    $game150 = Game::factory()->create(['itch_id' => 1501, 'is_visible' => true]);
+
+    ProcessedEvent::create(['event_id' => 100, 'game_id' => $preOutageGame->itch_id]);
+
+    $refreshedGameIds = [];
+    $syncService = Mockery::mock(GameDataSyncService::class);
+    $syncService->shouldReceive('refreshVersion')
+        ->times(3)
+        ->with(Mockery::on(function (Game $game) use (&$refreshedGameIds): bool {
+            $refreshedGameIds[] = $game->id;
+
+            return true;
+        }), false);
+    app()->instance(GameDataSyncService::class, $syncService);
+
+    $firstRunClient = new Client([
+        'handler' => HandlerStack::create(new MockHandler([
+            feedRatingsCommandResponse([
+                'next_page' => 240,
+                'content' => feedPostEventHtml(250, $game250->itch_id, 'Game 250'),
+            ]),
+            new RuntimeException('temporary outage on page 2'),
+        ])),
+    ]);
+
+    $secondRunClient = new Client([
+        'handler' => HandlerStack::create(new MockHandler([
+            feedRatingsCommandResponse([
+                'next_page' => 190,
+                'content' => feedPostEventHtml(200, $game200->itch_id, 'Game 200'),
+            ]),
+            feedRatingsCommandResponse([
+                'next_page' => 90,
+                'content' => feedPostEventHtml(150, $game150->itch_id, 'Game 150')
+                    . feedPostEventHtml(100, $preOutageGame->itch_id, 'Pre-outage Game'),
+            ]),
+        ])),
+    ]);
+
+    $auth = Mockery::mock(ItchAuthService::class);
+    $auth->shouldReceive('getClient')
+        ->andReturn($firstRunClient, $firstRunClient, $secondRunClient, $secondRunClient);
+    app()->instance(ItchAuthService::class, $auth);
+
+    $this->artisan('feed:process')->assertExitCode(1);
+
+    expect(ImportState::where('type', 'feed')->value('last_processed_id'))->toBe(240)
+        ->and(ProcessedEvent::orderBy('event_id')->pluck('event_id')->all())->toBe([100, 250]);
+
+    $this->artisan('feed:process')->assertExitCode(0);
+
+    expect(ImportState::where('type', 'feed')->exists())->toBeFalse()
+        ->and(ProcessedEvent::orderBy('event_id')->pluck('event_id')->all())->toBe([100, 150, 200, 250])
+        ->and($refreshedGameIds)->toBe([$game250->id, $game200->id, $game150->id]);
+});
+
+it('stops a resumed feed catch-up at next_page <= pre-outage watermark when the pre-outage event is absent', function () {
+    Sleep::fake();
+
+    $game150 = Game::factory()->create(['itch_id' => 1502, 'is_visible' => true]);
+
+    ProcessedEvent::create(['event_id' => 100, 'game_id' => 1002]);
+    ProcessedEvent::create(['event_id' => 250, 'game_id' => 2502]);
+    ImportState::create(['type' => 'feed', 'last_processed_id' => 240]);
+
+    $syncService = Mockery::mock(GameDataSyncService::class);
+    $syncService->shouldReceive('refreshVersion')
+        ->once()
+        ->with(Mockery::on(fn (Game $game): bool => $game->id === $game150->id), false);
+    app()->instance(GameDataSyncService::class, $syncService);
+
+    $history = [];
+    $stack = HandlerStack::create(new MockHandler([
+        feedRatingsCommandResponse([
+            'next_page' => 95,
+            'content' => feedPostEventHtml(150, $game150->itch_id, 'Game 150'),
+        ]),
+    ]));
+    $stack->push(Middleware::history($history));
+    $client = new Client(['handler' => $stack]);
+
+    $auth = Mockery::mock(ItchAuthService::class);
+    $auth->shouldReceive('getClient')->once()->andReturn($client);
+    app()->instance(ItchAuthService::class, $auth);
+
+    $this->artisan('feed:process')->assertExitCode(0);
+
+    expect($history)->toHaveCount(1)
+        ->and((string) $history[0]['request']->getUri())->toBe('https://itch.io/my-feed?filter=posts&format=json&from_event=240')
+        ->and(ImportState::where('type', 'feed')->exists())->toBeFalse()
+        ->and(ProcessedEvent::orderBy('event_id')->pluck('event_id')->all())->toBe([100, 150, 250]);
+});
+
+it('continues a resumed feed catch-up until next_page is null when no older processed event exists', function () {
+    Sleep::fake();
+
+    $game200 = Game::factory()->create(['itch_id' => 2003, 'is_visible' => true]);
+    $game150 = Game::factory()->create(['itch_id' => 1503, 'is_visible' => true]);
+
+    ProcessedEvent::create(['event_id' => 250, 'game_id' => 2503]);
+    ImportState::create(['type' => 'feed', 'last_processed_id' => 240]);
+
+    $refreshedGameIds = [];
+    $syncService = Mockery::mock(GameDataSyncService::class);
+    $syncService->shouldReceive('refreshVersion')
+        ->twice()
+        ->with(Mockery::on(function (Game $game) use (&$refreshedGameIds): bool {
+            $refreshedGameIds[] = $game->id;
+
+            return true;
+        }), false);
+    app()->instance(GameDataSyncService::class, $syncService);
+
+    $client = new Client([
+        'handler' => HandlerStack::create(new MockHandler([
+            feedRatingsCommandResponse([
+                'next_page' => 190,
+                'content' => feedPostEventHtml(200, $game200->itch_id, 'Game 200'),
+            ]),
+            feedRatingsCommandResponse([
+                'next_page' => null,
+                'content' => feedPostEventHtml(150, $game150->itch_id, 'Game 150'),
+            ]),
+        ])),
+    ]);
+
+    $auth = Mockery::mock(ItchAuthService::class);
+    $auth->shouldReceive('getClient')->twice()->andReturn($client);
+    app()->instance(ItchAuthService::class, $auth);
+
+    $this->artisan('feed:process')->assertExitCode(0);
+
+    expect(ImportState::where('type', 'feed')->exists())->toBeFalse()
+        ->and(ProcessedEvent::orderBy('event_id')->pluck('event_id')->all())->toBe([150, 200, 250])
+        ->and($refreshedGameIds)->toBe([$game200->id, $game150->id]);
+});
+
+it('does not advance feed import state before an event finishes processing', function () {
+    $game = Game::factory()->create(['itch_id' => 2504, 'is_visible' => true]);
+
+    $syncService = Mockery::mock(GameDataSyncService::class);
+    $syncService->shouldReceive('refreshVersion')
+        ->once()
+        ->andThrow(new Error('fatal worker error'));
+    app()->instance(GameDataSyncService::class, $syncService);
+
+    $auth = Mockery::mock(ItchAuthService::class);
+    $command = new ProcessFeed($auth);
+    $command->setLaravel(app());
+    attachFeedRatingsCommandOutput($command);
+
+    $client = Mockery::mock(Client::class);
+    $client->shouldReceive('get')
+        ->once()
+        ->with('https://itch.io/my-feed?filter=posts&format=json')
+        ->andReturn(feedRatingsCommandResponse([
+            'next_page' => 240,
+            'content' => feedPostEventHtml(250, $game->itch_id, 'Game 250'),
+        ]));
+
+    expect(fn () => invokeFeedRatingsCommandMethod($command, 'processFeedPage', [$client, null]))
+        ->toThrow(Error::class, 'fatal worker error');
+
+    expect(ImportState::where('type', 'feed')->exists())->toBeFalse()
+        ->and(ProcessedEvent::where('event_id', 250)->exists())->toBeFalse();
+});
+
+it('supports the days option on feed backfill overriding months and validating positive integers', function () {
+    Sleep::fake();
+    Carbon::setTestNow(Carbon::parse('2026-12-27 12:00:00'));
+
+    try {
+        $recentGame = Game::factory()->create(['itch_id' => 3001, 'is_visible' => true]);
+        $oldGame = Game::factory()->create(['itch_id' => 3002, 'is_visible' => true]);
+
+        $syncService = Mockery::mock(GameDataSyncService::class);
+        $syncService->shouldReceive('refreshVersion')
+            ->once()
+            ->with(Mockery::on(fn (Game $game): bool => $game->id === $recentGame->id), false);
+        app()->instance(GameDataSyncService::class, $syncService);
+
+        $client = new Client([
+            'handler' => HandlerStack::create(new MockHandler([
+                feedRatingsCommandResponse([
+                    'next_page' => 50,
+                    'content' => feedPostEventHtml(301, $recentGame->itch_id, 'Recent Game', '2026-12-22 12:00:00')
+                        . feedPostEventHtml(300, $oldGame->itch_id, 'Old Game', '2026-12-19 11:59:59'),
+                ]),
+            ])),
+        ]);
+
+        $auth = Mockery::mock(ItchAuthService::class);
+        $auth->shouldReceive('getClient')->once()->andReturn($client);
+        app()->instance(ItchAuthService::class, $auth);
+
+        $this->artisan('feed:backfill', ['--days' => 7, '--months' => 6])
+            ->expectsOutput('Starting feed backfill for events since 2026-12-20')
+            ->expectsOutputToContain('Reached cutoff date of 2026-12-20')
+            ->assertExitCode(0);
+
+        expect(ProcessedEvent::where('event_id', 301)->exists())->toBeTrue()
+            ->and(ProcessedEvent::where('event_id', 300)->exists())->toBeFalse();
+
+        $this->artisan('feed:backfill', ['--days' => 0])
+            ->expectsOutput('The --days option must be a positive integer.')
+            ->assertExitCode(1);
+    } finally {
+        Carbon::setTestNow();
+    }
 });
