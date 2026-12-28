@@ -304,7 +304,7 @@ jobs:
         run: mv docker/production/docker-compose.yml docker-compose.yml
 
       - name: Deploy to server using rsync
-        uses: burnett01/rsync-deployments@b8733f9f81fe2d9c29b756e57cd373429be7bae2 # 9
+        uses: burnett01/rsync-deployments@eea155aea7bed53cd41c724362db5d4bb0020653 # 10
         with:
           switches: -rlptvz --delete --dirs --filter='P /public/build/assets/**' --exclude-from=scripts/rsync-exclude.txt --chmod=D2775,F664,F+X
           path: ./
